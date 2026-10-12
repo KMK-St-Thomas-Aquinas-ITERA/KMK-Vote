@@ -24,3 +24,8 @@ pnpm-debug.log*
 
 # Turborepo / Monorepo cache (jika dipakai di masa depan)
 .turbo/
+
+# AI Agent skills & generated diagram artifacts
+.agents/
+.archify/
+

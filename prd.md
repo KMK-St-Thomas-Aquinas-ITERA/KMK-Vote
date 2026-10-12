@@ -1,144 +1,218 @@
 # PRODUCT REQUIREMENTS DOCUMENT (PRD)
 
-# Sistem E-Voting Pemilu Raya HMIF ITERA
+# SORA KMK — Sistem E-Voting Keluarga Mahasiswa Katolik ITERA
 
-**Versi dokumen:** 1.0 — Draft untuk validasi desain  
-**Tanggal:** 12 Oktober 2026  
-**Status:** Acuan kebutuhan produk; belum merupakan persetujuan keamanan untuk pemilu produksi  
-**Organisasi:** Himpunan Mahasiswa Informatika (HMIF), Institut Teknologi Sumatera (ITERA)
+**Versi dokumen:** 1.2  
+**Tanggal revisi:** 12 Oktober 2026  
+**Status:** Baseline kebutuhan produk untuk desain database dan implementasi awal  
+**Organisasi:** Keluarga Mahasiswa Katolik (KMK), Institut Teknologi Sumatera (ITERA)  
+**Nama produk:** SORA KMK (ini hanyalah nama sementara, bisa ganti kapan saja)
+**Dokumen sebelumnya:** PRD SORA KMK v1.1
 
 ---
 
 ## Ringkasan Eksekutif
 
-Sistem E-Voting HMIF ITERA adalah ekosistem pemilu elektronik yang terdiri dari tiga aplikasi web terpisah: **Voting**, **Validating**, dan **Admin**. Ketiganya berada dalam satu repository GitHub berbentuk monorepo dan menggunakan satu proyek Supabase sebagai basis data PostgreSQL, autentikasi, dan layanan Realtime.
+SORA KMK adalah sistem pemilihan digital yang digunakan oleh Keluarga Mahasiswa Katolik (KMK) ITERA. Sistem memiliki tiga aplikasi web yang dipisahkan berdasarkan tanggung jawab:
 
-Sistem mempertahankan proses inti dari sistem sebelumnya—verifikasi hak pilih dan pemungutan suara untuk Ketua Himpunan (Kahim) serta Senator—tetapi menghapus aplikasi Attending/presensi sebagai tahapan tersendiri. Mahasiswa dapat login dari mana saja menggunakan Google dengan email institusi ITERA yang terverifikasi. Login membuat permintaan validasi yang terlihat oleh Validator. Validator tetap harus memeriksa identitas fisik mahasiswa sebelum memberikan persetujuan. Setelah status tervalidasi, mahasiswa me-refresh halaman Voting dan dapat memilih satu kandidat Kahim serta satu kandidat Senator.
+1. **Voting** — digunakan mahasiswa untuk login, melihat status verifikasi, memilih kandidat pada setiap jabatan yang dikonfigurasi, dan melihat status pemilihan.
+2. **Validating** — digunakan panitia Validator untuk melihat daftar akun yang telah login pada periode aktif, mencari partisipan, memeriksa identitas/kelayakan sesuai prosedur KMK, dan memberikan verifikasi.
+3. **Admin/Main** — digunakan pengelola untuk membuat periode pemilu, mengatur jabatan dan kandidat, mengelola email Validator, membuka/menutup/mengunci periode secara manual, melihat rekapitulasi setelah pemilu ditutup, dan mengekspor data sesuai kewenangan.
 
-Aplikasi dirancang untuk pemilu multi-periode. Tabel database digunakan bersama dan setiap data pemilu dihubungkan dengan `election_id`, bukan membuat tabel fisik baru setiap tahun. Admin/Main membuat periode baru, mengimpor snapshot DPT, mengelola kandidat, membuka/menutup pemilu secara manual, mengunci periode yang sudah selesai, melihat rekapitulasi, dan mengekspor hasil ke CSV. Penguncian harus ditegakkan pada tingkat database, bukan hanya dengan menyembunyikan tombol pada antarmuka.
+Ketiga aplikasi dikembangkan dalam satu GitHub monorepo, menggunakan Next.js App Router, TypeScript, Tailwind CSS, Supabase PostgreSQL, Supabase Auth, Supabase Realtime, serta Supabase Storage untuk foto kandidat bila dibutuhkan.
 
-Satu prinsip keamanan utama adalah **memisahkan status partisipasi pemilih dari isi surat suara**. Record partisipasi boleh mengetahui bahwa seseorang telah memilih, sedangkan tabel surat suara tidak boleh menyimpan NIM, email, `voter_id`, `election_voter_id`, atau `validation_id` yang secara langsung menghubungkan identitas dengan pilihan. Seluruh pengiriman suara melewati fungsi database tepercaya dan transaksi atomik untuk mencegah double voting.
+Sistem **tidak menggunakan DPT** atau impor daftar pemilih pada versi ini. Pada aplikasi Voting, pengguna masuk melalui Google OAuth. Email dari sesi autentikasi diperiksa agar berakhiran tepat `@student.itera.ac.id`. Sistem mengekstrak NIM dari pola email `nama.NIM@student.itera.ac.id`, dengan NIM berupa tepat sembilan digit setelah titik terakhir sebelum `@`. Email menjadi identitas bisnis utama; NIM merupakan data turunan untuk tampilan dan kebutuhan operasional. Nama tampilan boleh disimpan untuk membantu Validator mencocokkan identitas. Validasi domain tidak menggunakan klaim Google Workspace `hd`; sistem memakai pemeriksaan akhiran email yang sederhana, disertai pemeriksaan server-side pada akses aplikasi.
 
-> **Batasan penting:** pemisahan tabel mengurangi hubungan langsung antara identitas dan pilihan, tetapi tidak dengan sendirinya menjamin anonimitas absolut terhadap administrator database berprivilege. Risiko korelasi waktu, log, dan akses infrastruktur harus dinilai sebelum sistem digunakan untuk pemilu yang membutuhkan jaminan kerahasiaan tingkat tinggi.
+Login tidak otomatis membuat pengguna memenuhi syarat memilih. Jika periode berstatus `OPEN`, sistem membuat satu catatan partisipan bila belum ada. Validator memeriksa identitas fisik dan kelayakan sesuai prosedur KMK. Dashboard Validator adalah **daftar partisipan persisten, bukan antrean**. Tidak ada status penolakan khusus: status yang digunakan adalah `PENDING`, `VALIDATED`, dan `VOTED`. Bila Validator belum menyetujui seseorang, statusnya tetap `PENDING`. Timestamp aplikasi hanya mencatat waktu verifikasi (`validated_at`) dan waktu suara berhasil diberikan (`voted_at`); tabel aplikasi tidak mencatat waktu login.
+
+Data setiap periode independen. Riwayat verifikasi atau suara tahun sebelumnya tidak menentukan kelayakan periode baru. Tabel PostgreSQL yang sama digunakan untuk semua periode dengan `election_id`; sistem tidak membuat tabel fisik baru setiap tahun. Maksimal satu periode boleh berstatus `OPEN` pada satu waktu. Lifecycle periode diatur manual oleh Admin/Main: `DRAFT → OPEN → CLOSED → LOCKED`. Konfigurasi jabatan/kandidat hanya dapat diubah pada `DRAFT`. Setelah `CLOSED`, Admin dapat melihat dan mengekspor hasil agregat. Setelah `LOCKED`, data historis hanya dapat dibaca melalui akses yang diizinkan dan tidak dapat diubah melalui operasi normal.
+
+Setiap jabatan yang dibuat Admin wajib diisi dengan **tepat satu kandidat** oleh pemilih. Admin dapat menentukan nama jabatan dan berapa kandidat yang tersedia, tanpa pengaturan minimum/maksimum jumlah pilihan. Setiap jabatan harus memiliki setidaknya satu kandidat sebelum pemilu dibuka. Jabatan serta kandidat tidak di-hardcode di aplikasi.
+
+Prinsip keamanan voting terpenting adalah memisahkan catatan partisipasi dari isi surat suara. Tabel surat suara dan pilihan tidak boleh memiliki NIM, email, `auth_user_id`, ID partisipan, atau ID validasi yang langsung menghubungkan pilihan ke identitas pemilih. Pengiriman suara hanya boleh melalui fungsi database tepercaya yang memeriksa periode, validasi, dan status pemilihan, kemudian menyimpan seluruh pilihan serta mengisi `voted_at` dalam satu transaksi atomik. RLS dan izin SQL membatasi akses setiap role.
+
+> **Batasan keamanan penting:** pemisahan tabel mengurangi hubungan langsung antara identitas dan isi suara, tetapi tidak menjamin anonimitas absolut terhadap administrator database berprivilege. Korelasi waktu, log, akses infrastruktur, dan jalur administratif masih merupakan risiko yang perlu dinilai sebelum pemilu resmi. PRD ini tidak menyatakan bahwa anonimitas absolut telah terbukti.
 
 ---
 
 ## Daftar Isi
 
-1. [Latar Belakang dan Masalah](#1-latar-belakang-dan-masalah)
-2. [Tujuan Produk](#2-tujuan-produk)
-3. [Pengguna, Aktor, dan Hak Akses](#3-pengguna-aktor-dan-hak-akses)
+1. [Latar Belakang dan Tujuan](#1-latar-belakang-dan-tujuan)
+2. [Ruang Lingkup dan Keputusan Produk](#2-ruang-lingkup-dan-keputusan-produk)
+3. [Aktor dan Hak Akses](#3-aktor-dan-hak-akses)
 4. [Arsitektur dan Teknologi](#4-arsitektur-dan-teknologi)
-5. [Aturan Bersama untuk Periode Pemilu](#5-aturan-bersama-untuk-periode-pemilu)
-6. [PRD Web Voting](#6-prd-web-1--voting)
-7. [PRD Web Validating](#7-prd-web-2--validating)
-8. [PRD Web Admin/Main](#8-prd-web-3--adminmain)
-9. [Model Data Konseptual](#9-model-data-konseptual)
-10. [Keamanan dan Privasi](#10-keamanan-dan-privasi)
-11. [Supabase Realtime dan Antrean](#11-supabase-realtime-dan-antrean)
-12. [Cron/Heartbeat untuk Proyek Free](#12-cronheartbeat-untuk-proyek-free)
-13. [Kebutuhan Nonfungsional](#13-kebutuhan-nonfungsional)
-14. [Pengujian dan QA](#14-pengujian-dan-qa)
-15. [Rencana Implementasi Bertahap](#15-rencana-implementasi-bertahap)
-16. [Risiko dan Keputusan Terbuka](#16-risiko-batasan-dan-keputusan-yang-masih-perlu-ditetapkan)
-17. [Glosarium](#17-glosarium)
-18. [Referensi Teknis](#18-referensi-teknis)
-19. [Persetujuan Dokumen](#19-persetujuan-dokumen)
+5. [Aturan Identitas dan Login](#5-aturan-identitas-dan-login)
+6. [Lifecycle dan Isolasi Periode](#6-lifecycle-dan-isolasi-periode)
+7. [PRD Web Voting](#7-prd-web-1--voting)
+8. [PRD Web Validating](#8-prd-web-2--validating)
+9. [PRD Web Admin/Main](#9-prd-web-3--adminmain)
+10. [Model Data Konseptual](#10-model-data-konseptual)
+11. [Aturan Surat Suara dan Rekapitulasi](#11-aturan-surat-suara-dan-rekapitulasi)
+12. [Keamanan, Privasi, dan Otorisasi](#12-keamanan-privasi-dan-otorisasi)
+13. [Supabase Realtime](#13-supabase-realtime)
+14. [Cron/Heartbeat dan Batas Paket Gratis](#14-cronheartbeat-dan-batas-paket-gratis)
+15. [Kebutuhan Nonfungsional](#15-kebutuhan-nonfungsional)
+16. [Edge Cases](#16-edge-cases)
+17. [Pengujian dan Kriteria Penerimaan](#17-pengujian-dan-kriteria-penerimaan)
+18. [Tahapan Implementasi](#18-tahapan-implementasi)
+19. [Risiko dan Hal yang Ditunda](#19-risiko-dan-hal-yang-ditunda)
+20. [Glosarium](#20-glosarium)
+21. [Referensi Teknis](#21-referensi-teknis)
+22. [Riwayat Perubahan](#22-riwayat-perubahan)
 
 ---
 
-## 1. Latar Belakang dan Masalah
+## 1. Latar Belakang dan Tujuan
 
-Sistem sebelumnya mendeskripsikan tiga modul web—Attending, Validating, dan Voting—yang menggunakan MongoDB/Mongoose. Pengembangan baru akan memakai Supabase PostgreSQL serta menambahkan kemampuan penggunaan lintas tahun ajaran dan penguncian data historis.
+### 1.1 Latar Belakang
 
-Kebutuhan utama yang hendak diselesaikan:
+SORA KMK dikembangkan sebagai sistem pemilihan digital untuk KMK ITERA yang dapat digunakan kembali pada periode-periode berikutnya. Sistem lama memakai tiga aplikasi (Attending, Validating, dan Voting) serta MongoDB. Pada desain baru, aplikasi Attending dihapus dan sistem menjadi tiga aplikasi: Voting, Validating, dan Admin/Main. Database berpindah ke Supabase PostgreSQL.
 
-1. Menyediakan alur login, verifikasi identitas fisik, dan pemungutan suara digital yang terintegrasi.
-2. Memastikan hanya mahasiswa yang memenuhi syarat pada Daftar Pemilih Tetap (DPT) periode tertentu yang dapat memilih.
-3. Memungkinkan Validator melihat permintaan verifikasi tanpa perlu polling manual terus-menerus, dengan Supabase Realtime sebagai bantuan pembaruan antarmuka.
-4. Mencegah validasi ganda dan double voting, termasuk ketika permintaan datang bersamaan.
-5. Menjaga data periode lama tetap tersedia dan tidak dapat diubah melalui operasi normal setelah dikunci.
-6. Menyediakan pengelolaan periode, kandidat, DPT, rekapitulasi, dan ekspor CSV melalui Admin/Main.
-7. Menghindari ketergantungan pada Firebase atau database Realtime terpisah dengan memakai Supabase sebagai sumber data utama.
+Desain baru tidak memakai DPT universitas dan tidak mengimpor daftar pemilih. Login Google dengan email mahasiswa ITERA menjadi cara awal mencatat identitas pengguna. Validator tetap bertanggung jawab memeriksa identitas fisik dan kelayakan anggota KMK sesuai prosedur organisasi. Data antarperiode dipisahkan menggunakan `election_id` dan status periode.
 
-## 2. Tujuan Produk
+### 1.2 Tujuan Produk
 
-### 2.1 Tujuan
+- Menyediakan proses pemilihan digital yang mudah digunakan anggota KMK.
+- Menyediakan daftar partisipan yang login pada periode aktif tanpa mekanisme antrean terpisah.
+- Memungkinkan Validator menyetujui kelayakan memilih secara eksplisit.
+- Mendukung beragam jabatan pemilihan yang ditentukan Admin, tidak terbatas pada Kahim atau Senator.
+- Memastikan setiap jabatan yang dikonfigurasi wajib dipilih tepat satu kandidat.
+- Mencegah suara ganda di dalam satu periode, termasuk pada permintaan bersamaan.
+- Memisahkan data identitas/partisipasi dari isi surat suara.
+- Mendukung penyimpanan beberapa periode dalam struktur tabel yang sama dan penguncian data historis.
+- Menyediakan ringkasan partisipasi dan rekapitulasi hasil setelah periode ditutup.
 
-- Menyediakan tiga aplikasi web terpisah: Voting, Validating, dan Admin.
-- Memastikan kelayakan pemilih diverifikasi berdasarkan autentikasi Google, domain email institusi, snapshot DPT, dan persetujuan Validator.
-- Membatasi setiap pemilih menjadi satu surat suara per periode, berisi satu pilihan Kahim dan satu pilihan Senator.
-- Memisahkan record partisipasi dari record isi surat suara.
-- Mendukung beberapa periode pemilu pada skema database yang sama.
-- Menyediakan lifecycle periode yang dikendalikan Admin/Main: `DRAFT`, `OPEN`, `CLOSED`, dan `LOCKED`.
-- Menyediakan rekapitulasi dan ekspor CSV tanpa mengungkap pasangan identitas-pilihan.
-- Memastikan akses data diatur lewat server, grant SQL, RLS, constraint, dan fungsi database yang diperlukan.
+### 1.3 Indikator Keberhasilan
 
-### 2.2 Indikator keberhasilan awal
-
-Target berikut merupakan sasaran awal yang harus dikonfirmasi melalui pengujian, bukan jaminan performa sebelum load testing.
-
-- Tidak ada pemilih yang berhasil mencatat lebih dari satu suara sah dalam satu periode.
-- Tidak ada pemilih di luar DPT periode aktif yang bisa mendapatkan akses pemungutan suara.
-- Permintaan validasi yang baru muncul di dashboard Validator secara realtime pada koneksi normal; target awal p95 maksimal 5 detik setelah commit.
-- Setiap pemilu menghasilkan rekapitulasi suara yang dapat dihitung ulang dari record surat suara.
-- Data periode berstatus `LOCKED` tidak dapat diubah melalui jalur aplikasi normal.
-- Impor DPT menampilkan ringkasan keberhasilan/kegagalan dan tidak menyisakan impor parsial ketika validasi atau transaksi gagal.
-- CSV hasil hanya memuat agregat per kandidat dan tidak mengungkap pilihan individu.
-
-### 2.3 Bukan tujuan versi awal
-
-- Membuat aplikasi Attending/presensi terpisah.
-- Membuat tabel PostgreSQL fisik baru untuk setiap tahun ajaran.
-- Menggunakan Firebase Realtime Database.
-- Menjadwalkan pembukaan/penutupan pemilu otomatis melalui Cron.
-- Menampilkan hasil sementara kepada pemilih selama pemilihan berlangsung.
-- Membuat fitur backup/restore terintegrasi dalam Admin pada tahap ini.
-- Menjamin anonimitas absolut terhadap administrator infrastruktur berprivilege tanpa desain protokol khusus dan penilaian independen.
-- Menyediakan aplikasi mobile native.
+- Email di luar domain yang diizinkan tidak dapat mengakses fungsi pemilu atau membuat record partisipan.
+- Format email yang tidak memungkinkan ekstraksi NIM sesuai aturan tidak dapat membuat record partisipan.
+- Login berulang pada periode yang sama tidak menghasilkan record tambahan dan tidak mengubah status verifikasi/sudah memilih.
+- Peserta yang sudah memilih pada periode lama tetap dapat login dan diverifikasi secara independen pada periode baru.
+- Peserta berstatus `PENDING` tidak dapat mengirim suara.
+- Satu partisipan hanya dapat menghasilkan satu surat suara sukses per periode.
+- Posisi dan kandidat tidak dapat diubah melalui operasi normal setelah periode berstatus `OPEN`.
+- Tidak ada jalur akses langsung yang memungkinkan klien menulis surat suara tanpa fungsi voting yang ditetapkan.
+- Periode `LOCKED` menolak perubahan data normal.
+- CSV hasil tidak berisi identitas yang dapat dipasangkan dengan pilihan individual.
 
 ---
 
-## 3. Pengguna, Aktor, dan Hak Akses
+## 2. Ruang Lingkup dan Keputusan Produk
 
-### 3.1 Voter (Mahasiswa Pemilih)
+### 2.1 Termasuk dalam Versi Awal
 
-Mahasiswa dengan email Google terverifikasi yang memenuhi domain institusi dan memiliki data yang cocok pada snapshot DPT periode aktif. Voter dapat melihat status hak pilihnya, meminta validasi melalui login, melihat kandidat, dan mengirim satu surat suara jika sudah tervalidasi.
+- Tiga aplikasi web: Voting, Validating, dan Admin/Main.
+- Google OAuth melalui Supabase Auth.
+- Pemeriksaan domain email mahasiswa melalui suffix `@student.itera.ac.id`.
+- Ekstraksi NIM otomatis dari email.
+- Daftar partisipan per periode yang tercatat saat login ketika periode `OPEN`.
+- Status partisipan `PENDING`, `VALIDATED`, dan `VOTED`.
+- Timestamp validasi dan waktu suara berhasil diberikan; tidak ada timestamp login pada tabel aplikasi.
+- Penetapan email Validator dari Admin/Main.
+- Periode multi-tahun berbasis `election_id`.
+- Konfigurasi jabatan dan kandidat secara dinamis.
+- Upload foto kandidat melalui Supabase Storage.
+- Pembukaan, penutupan, dan penguncian periode secara manual.
+- Supabase Realtime untuk menyegarkan daftar partisipan dan status validasi.
+- Fungsi database untuk pengiriman suara atomik.
+- Rekap agregat dan ekspor CSV secara terpisah dari data pilihan individual.
+- Audit tindakan administrasi dan verifikasi yang relevan.
+
+### 2.2 Tidak Termasuk dalam Versi Awal
+
+- Aplikasi Attending/presensi terpisah.
+- DPT, impor DPT, atau sinkronisasi data DPT eksternal.
+- Sistem keanggotaan KMK sebagai sumber kebenaran otomatis. Pemeriksaan kelayakan tetap merupakan keputusan Validator sesuai prosedur organisasi.
+- Tabel PostgreSQL fisik baru untuk tiap tahun ajaran.
+- Firebase Realtime Database.
+- NextAuth.js sebagai autentikasi utama; autentikasi memakai Supabase Auth.
+- Status `REJECTED` sebagai status aplikasi/database. Pengguna yang belum disetujui tetap `PENDING`.
+- Status login online/presence sebagai penentu kehadiran fisik.
+- Timestamp login buatan aplikasi, `first_login_at`, atau `last_login_at` di tabel partisipan.
+- Pengaturan `min_selections` / `max_selections` per jabatan. Pemilih selalu wajib memilih tepat satu kandidat untuk setiap jabatan.
+- Tampilan perolehan suara per kandidat ketika periode `OPEN`.
+- Pembukaan, penutupan, atau penguncian periode otomatis oleh Cron.
+- Fitur backup/restore lengkap pada dashboard untuk versi awal.
+- Jaminan anonimitas absolut terhadap administrator infrastruktur berprivilege tanpa protokol tambahan dan audit independen.
+
+### 2.3 Keputusan Tetap
+
+1. Email dari sesi Supabase Auth adalah identitas bisnis utama. `auth_user_id` menjadi penghubung ke autentikasi; NIM diekstrak dari email dan bukan kunci login utama.
+2. Periode adalah batas independensi data. Riwayat tahun sebelumnya tidak menjadi faktor kelayakan tahun ini.
+3. Tidak ada status penolakan terpisah. Validator hanya menyetujui; pengguna yang belum disetujui tetap `PENDING`.
+4. Semua jabatan yang dikonfigurasi wajib dipilih, tepat satu kandidat per jabatan.
+5. Perubahan posisi dan kandidat hanya diperbolehkan ketika `DRAFT`.
+6. `CLOSED` dan `LOCKED` tidak dapat dibuka kembali melalui UI normal.
+7. Admin/Main adalah satu role gabungan; tidak ada role Super Admin terpisah.
+
+---
+
+## 3. Aktor dan Hak Akses
+
+### 3.1 Voter (Mahasiswa/Pengguna)
+
+- Login melalui Google OAuth dengan email sesuai pola yang diperbolehkan.
+- Melihat nama/email/NIM dan status periode yang relevan.
+- Mengetahui apakah statusnya `PENDING`, `VALIDATED`, atau `VOTED`.
+- Mengakses konfigurasi kandidat pada periode `OPEN`.
+- Mengirim satu surat suara setelah disetujui Validator.
+- Tidak dapat membaca daftar partisipan orang lain, isi surat suara mentah, atau data Admin.
 
 ### 3.2 Validator
 
-Panitia yang akunnya telah disiapkan secara administratif dan memiliki role `VALIDATOR` aktif. Validator dapat melihat antrean permintaan validasi yang diizinkan, memeriksa identitas fisik mahasiswa, melihat data minimum yang diperlukan untuk mencocokkan DPT, serta menyetujui atau menolak validasi. Validator tidak boleh mengelola kandidat, mengunci periode, melihat isi surat suara individual, atau mengekspor DPT penuh kecuali izin itu secara eksplisit diberikan pada versi berikutnya.
+- Login menggunakan Supabase Auth.
+- Akses diberikan hanya jika email telah didaftarkan dan statusnya aktif dalam daftar izin staf.
+- Melihat daftar partisipan untuk periode yang sedang dipilih/aktif.
+- Mencari partisipan berdasarkan nama tampilan, email, atau NIM.
+- Melihat status validasi, waktu verifikasi, nama/email Validator yang melakukan verifikasi bila diperlukan, serta indikator sudah/belum memilih.
+- Menyetujui pengguna yang telah diperiksa dan dinilai layak sesuai prosedur KMK.
+- Tidak mempunyai tombol/status `REJECTED`; jika belum layak disetujui, status tetap `PENDING`.
+- Tidak dapat mengubah konfigurasi periode/kandidat, mengunci periode, atau melihat pilihan surat suara individual.
 
 ### 3.3 Admin/Main
 
-Satu role gabungan yang menggantikan pemisahan Admin dan Super Admin. Akun role `ADMIN`/`MAIN` dibuat atau diotorisasi secara administratif—tidak melalui pendaftaran publik. Role ini dapat membuat periode, mengimpor DPT, mengelola kandidat dan akun panitia, mengubah status periode secara manual, melihat rekapitulasi agregat, serta mengekspor CSV. Admin/Main tidak memiliki fungsi untuk mencari pilihan kandidat berdasarkan identitas pemilih.
+Satu role administrasi gabungan. Akun Admin/Main pertama dibuat secara manual melalui Supabase Dashboard atau SQL/migration terkontrol. Tidak ada pendaftaran Admin publik.
 
-> Nama label UI dapat menggunakan “Admin/Main”; nilai role database yang disarankan adalah `ADMIN`. Hindari dua nama role berbeda yang memiliki izin sama.
+Admin/Main dapat:
 
-### 3.4 Pengunjung tanpa login
+- Membuat dan mengatur periode pemilu.
+- Menambah, mengubah, dan menonaktifkan email Validator.
+- Mengelola posisi/jabatan dan kandidat selama `DRAFT`.
+- Mengunggah foto kandidat.
+- Membuka, menutup, dan mengunci periode secara manual.
+- Memantau jumlah partisipan, validasi, dan suara selama `OPEN`, tanpa melihat perolehan per kandidat.
+- Melihat rekap agregat setelah `CLOSED`.
+- Mengekspor CSV hasil dan data administratif melalui keluaran terpisah.
+- Membaca data historis yang telah `LOCKED`, tetapi tidak mengubahnya melalui operasi normal.
 
-Hanya dapat melihat halaman informasi umum atau pesan akses. Tidak dapat melihat DPT, antrean validasi, status partisipasi, surat suara, atau halaman Admin.
+### 3.4 Aturan Role
+
+- Role tidak pernah ditentukan dari input browser atau user metadata yang dapat diubah pengguna.
+- Setiap halaman/server action/route handler memeriksa sesi dan role di sisi server.
+- Role Admin/Main pertama disiapkan melalui jalur bootstrap terkontrol.
+- Admin/Main dapat mendaftarkan atau menonaktifkan email Validator; perubahan disimpan dalam audit log.
+- Akun Validator yang dinonaktifkan tidak memperoleh akses operasional baru. Koneksi Realtime aktif perlu dihentikan/refetch atau menunggu token diperbarui/kedaluwarsa; aplikasi harus tidak mengandalkan cache role yang lama.
 
 ---
 
 ## 4. Arsitektur dan Teknologi
 
-### 4.1 Repository dan struktur direktori
+### 4.1 Monorepo
 
-Satu monorepo GitHub bernama usulan `hmif-e-voting`.
+Nama repository usulan: `sora-kmk`.
 
 ```text
-hmif-e-voting/
+sora-kmk/
 ├── apps/
-│   ├── voting/                 # Port lokal 3010
-│   ├── validating/             # Port lokal 3020
-│   └── admin/                  # Port lokal usulan 3030
+│   ├── voting/                 # Web mahasiswa, port lokal 3010
+│   ├── validating/             # Web Validator, port lokal 3020
+│   └── admin/                  # Web Admin/Main, port lokal usulan 3030
 ├── packages/
-│   └── shared/                 # Tipe/validasi lintas aplikasi, bila diperlukan
+│   └── shared/                 # Tipe/validasi bersama bila benar-benar diperlukan
 ├── supabase/
-│   ├── migrations/             # Skema dan perubahan database
-│   ├── seed.sql                # Data awal nonrahasia untuk development
-│   └── tests/                  # Pengujian kebijakan dan fungsi database
+│   ├── migrations/             # Perubahan skema SQL
+│   ├── seed.sql                # Data pengembangan nonrahasia
+│   └── tests/                  # Pengujian fungsi dan RLS
 ├── docs/
 │   ├── PRD.md
 │   ├── ARCHITECTURE.md
@@ -148,866 +222,1131 @@ hmif-e-voting/
 ├── .env.example
 ├── package.json
 ├── pnpm-workspace.yaml
-├── pnpm-lock.yaml
-└── README.md
+└── pnpm-lock.yaml
 ```
 
-Setiap folder di `apps/` adalah aplikasi Next.js mandiri dengan konfigurasi build dan deployment masing-masing. Satu repository tidak berarti ketiga aplikasi harus di-deploy sebagai satu website.
+Setiap aplikasi adalah proyek Next.js terpisah dalam satu repository dan dapat di-deploy ke URL berbeda. Folder `packages/shared` bersifat opsional dan hanya digunakan untuk komponen/tipe yang benar-benar dipakai bersama.
 
-### 4.2 Baseline teknologi
+### 4.2 Stack Teknologi
 
-- Next.js App Router (baseline dari rancangan awal: Next.js 15; versi patch dan status dukungan wajib diperiksa kembali saat implementasi).
-- TypeScript.
-- Tailwind CSS.
-- Supabase PostgreSQL sebagai database utama.
-- Supabase Auth untuk autentikasi.
-- Google OAuth untuk login Voter.
-- Supabase Realtime (Postgres Changes atau mekanisme yang sesuai) untuk antrean validasi.
-- Supabase Storage, bila diperlukan, untuk foto kandidat.
-- Zod untuk validasi input server/client.
-- pnpm workspaces untuk mengelola monorepo.
-- GitHub Actions untuk lint, test, dan pemeriksaan build.
+- Next.js App Router — framework masing-masing aplikasi.
+- TypeScript — bahasa utama.
+- Tailwind CSS — styling.
+- Supabase PostgreSQL — sumber data utama.
+- Supabase Auth — login Google dan sesi.
+- Supabase Realtime — pembaruan daftar partisipan dan status validasi.
+- Supabase Storage — penyimpanan foto kandidat.
+- Zod atau validasi setara — validasi input.
+- pnpm workspaces — pengelolaan monorepo.
+- GitHub Actions — lint, test, pemeriksaan type, dan build.
 
-### 4.3 Prinsip arsitektur
+Versi patch dan status dukungan framework/dependensi harus diperiksa saat implementasi. PRD menetapkan kebutuhan produk, bukan mengunci semua versi patch paket.
 
-1. PostgreSQL adalah sumber kebenaran; status penting tidak hanya disimpan di state browser.
-2. Validasi kelayakan dan pengiriman suara dilakukan di sisi server/database.
-3. Semua data pemilu memiliki identitas periode `election_id`.
-4. Semua tabel yang terekspos ke API harus memiliki grant dan kebijakan RLS yang sesuai.
-5. Secret/service-role key tidak boleh berada pada kode browser atau environment variable berprefix publik.
-6. Realtime hanya memperbarui antarmuka; bukan pengganti validasi server atau pemeriksaan hak akses.
-7. Perubahan skema harus dilakukan melalui migration yang dapat diulang dan ditinjau.
+### 4.3 Prinsip Teknis
+
+1. PostgreSQL adalah sumber kebenaran untuk periode, validasi, status voting, kandidat, dan hasil.
+2. Browser tidak boleh menetapkan identitas sendiri melalui NIM/email pada body request; server memakai sesi Supabase Auth yang tepercaya.
+3. Akses database memakai prinsip least privilege dan RLS.
+4. Semua mutasi sensitif divalidasi di server dan/atau fungsi database.
+5. Surat suara hanya ditulis oleh fungsi voting resmi.
+6. Konfigurasi periode/kandidat diverifikasi ulang di database ketika perubahan dilakukan.
+7. Secret/service-role key tidak boleh ada dalam bundle browser, repository, atau nilai environment yang dipublikasikan.
+8. Semua perubahan skema harus melalui migration yang dapat ditinjau dan diuji.
 
 ---
 
-## 5. Aturan Bersama untuk Periode Pemilu
+## 5. Aturan Identitas dan Login
 
-### 5.1 Model periode
+### 5.1 Format Email dan NIM
 
-Setiap pemilu dibuat sebagai satu record di tabel `elections` dan memiliki `election_id` unik. Kolom minimum yang disarankan:
+Format email yang diasumsikan:
 
-- `id` (UUID).
-- `academic_year` (misalnya `2026/2027`).
-- `name` atau label periode.
-- `status`: `DRAFT`, `OPEN`, `CLOSED`, `LOCKED`.
-- `created_at`, `created_by`.
-- `opened_at`, `opened_by` (opsional tetapi berguna untuk audit).
-- `closed_at`, `closed_by`.
-- `locked_at`, `locked_by`.
-- `lock_reason` atau catatan finalisasi.
-- Waktu mulai/akhir terencana tidak diwajibkan untuk mengendalikan pemilu, karena pembukaan dan penutupan dilakukan manual. Waktu terencana dapat ditambahkan sebagai metadata bila dibutuhkan, tetapi Cron tidak boleh mengubah status periode.
+```text
+nama.NIM@student.itera.ac.id
+```
 
-### 5.2 Transisi status
+Contoh:
+
+```text
+mario.123140023@student.itera.ac.id
+```
+
+NIM diekstrak sebagai sembilan digit angka setelah titik terakhir sebelum `@`:
+
+```text
+123140023
+```
+
+Email dinormalisasi dengan memangkas spasi dan mengubah huruf menjadi lowercase. Pemeriksaan domain harus memastikan akhir string tepat `@student.itera.ac.id`, bukan sekadar teks yang mengandung domain tersebut.
+
+Pola ekstraksi konseptual:
+
+```regex
+\.([0-9]{9})@student\.itera\.ac\.id$
+```
+
+Aturan ini mengambil sembilan digit di akhir bagian lokal. NIM tidak dimasukkan manual oleh pengguna, tidak dipercaya dari request browser, dan tidak digunakan sebagai identitas autentikasi utama.
+
+### 5.2 Google OAuth melalui Supabase Auth
+
+- Pengguna login melalui Google menggunakan Supabase Auth.
+- Aplikasi menggunakan email dari objek user/sesi Supabase yang telah diautentikasi, bukan dari parameter URL atau form.
+- Aplikasi memeriksa domain email persis `student.itera.ac.id` dan format NIM.
+- Aplikasi tidak mensyaratkan klaim Google Workspace `hd`; kebutuhan saat ini adalah pemeriksaan suffix email yang sederhana.
+- Pemeriksaan domain harus dilakukan pada jalur server yang menegakkan akses, bukan hanya komponen frontend.
+- Jika hook `Before User Created` Supabase digunakan, hook dapat menerapkan aturan suffix yang sama untuk menolak pembuatan akun baru dari domain lain. Namun, hook itu bukan pengganti pemeriksaan akses pada setiap permintaan, khususnya untuk akun yang sudah ada.
+- Jika email/domain/NIM tidak sesuai, tidak ada record partisipan yang dibuat dan aplikasi tidak memberikan akses ke data pemilu.
+- Email yang tidak sesuai menerima pesan yang jelas: “Gunakan akun Google mahasiswa ITERA dengan format email institusi yang benar.”
+
+**Batasan:** pemeriksaan suffix email adalah kebijakan aplikasi sesuai keputusan produk. Sistem tidak melakukan verifikasi keanggotaan KMK secara otomatis dan tidak menggunakan DPT.
+
+### 5.3 Nama dan Profil
+
+- Nama tampilan dari profil Google boleh disimpan pada baris partisipan untuk memudahkan Validator mencocokkan identitas.
+- Email dan NIM tetap tersedia dalam data partisipan.
+- Avatar/foto profil mahasiswa tidak wajib disimpan.
+- Tabel bisnis tidak memiliki timestamp login seperti `first_login_at` atau `last_login_at`.
+- Supabase Auth dapat memelihara metadata operasional internalnya sendiri; aplikasi tidak memakai timestamp login internal tersebut sebagai bagian dari user flow dan tidak menampilkannya di dashboard.
+
+### 5.4 Identitas Bisnis dan Keunikan Record
+
+Email ternormalisasi adalah identitas bisnis utama. `auth_user_id` menghubungkan baris partisipan ke identitas autentikasi. NIM adalah nilai turunan dari email.
+
+Constraint yang disarankan pada `election_participants`:
+
+- `UNIQUE (election_id, normalized_email)`.
+- `UNIQUE (election_id, auth_user_id)`.
+
+Sistem tidak membutuhkan kolom nama pada kunci unik dan tidak memakai riwayat tahun sebelumnya untuk memblokir login. Jika akun autentikasi yang sama mencoba terhubung ke email yang berbeda atau terjadi konflik unik, operasi dihentikan dengan pesan aman untuk diperiksa; sistem tidak membuat dua record atau menggabungkan akun secara otomatis.
+
+---
+
+## 6. Lifecycle dan Isolasi Periode
+
+### 6.1 Status Periode
+
+| Status | Perilaku |
+|---|---|
+| `DRAFT` | Admin mengatur nama periode, jabatan, kandidat, foto, dan konfigurasi. Login tidak membuat record partisipan. |
+| `OPEN` | Login valid membuat/menggunakan record partisipan. Validator dapat memverifikasi. Voting diizinkan jika partisipan tervalidasi dan belum memilih. Konfigurasi dibekukan. |
+| `CLOSED` | Tidak menerima partisipan baru dan tidak menerima suara baru. Admin dapat memeriksa hasil agregat dan mengekspor data sesuai izin. |
+| `LOCKED` | Data historis bersifat read-only untuk akses yang diizinkan. Operasi perubahan normal ditolak. |
+
+### 6.2 Transisi Status
 
 Transisi normal:
 
 ```text
-DRAFT ──Admin membuka──> OPEN ──Admin menutup──> CLOSED ──Admin mengunci──> LOCKED
+DRAFT -> OPEN -> CLOSED -> LOCKED
 ```
 
-Aturan:
+- Semua transisi dilakukan manual oleh Admin/Main.
+- Cron/heartbeat tidak membuka, menutup, atau mengunci pemilu.
+- Maksimal satu periode boleh `OPEN` pada satu waktu.
+- Periode yang berstatus `CLOSED` atau `LOCKED` tidak dapat dibuka kembali melalui UI normal.
+- Jika terjadi kebutuhan pengecualian, proses manual di luar alur normal harus disetujui oleh pihak berwenang, dicatat, dan dinilai secara khusus sebelum implementasi. PRD versi awal tidak mensyaratkan tombol reopen.
 
-- `DRAFT`: konfigurasi DPT dan kandidat dapat dikelola.
-- `OPEN`: pemilih yang memenuhi syarat dapat memberikan suara; perubahan DPT/kandidat dibatasi untuk mencegah perubahan hasil ketika voting berjalan.
-- `CLOSED`: suara baru ditolak; Admin dapat memeriksa rekapitulasi dan menyelesaikan rekonsiliasi.
-- `LOCKED`: periode final; operasi tulis normal pada data periode ditolak di tingkat database.
-- Admin dapat membuka kembali periode `CLOSED` hanya melalui aksi khusus dengan konfirmasi dan alasan yang tercatat. Periode `LOCKED` tidak dapat dibuka kembali melalui UI normal.
-- Tidak boleh ada lebih dari satu periode `OPEN` kecuali keputusan produk secara eksplisit mengizinkan lebih dari satu. Default versi awal: maksimal satu periode `OPEN` secara global.
-- Semua perubahan status dilakukan melalui fungsi atau jalur server berprivilege yang memeriksa transisi yang sah dan menulis audit log.
+### 6.3 Efek Login pada Status Periode
 
-### 5.3 Penguncian bukan SQL table lock
+- **DRAFT:** pengguna boleh menyelesaikan autentikasi jika perlu, tetapi tidak ada record partisipan yang dibuat. UI menyatakan belum ada periode pemilu terbuka.
+- **OPEN:** sistem membuat satu record partisipan bila belum ada untuk akun/email pada periode tersebut. Jika sudah ada, record yang sama dipakai. Tidak ada timestamp login pada tabel aplikasi.
+- **CLOSED:** tidak ada partisipan baru dan tidak ada suara baru. Pengunjung Voting mendapat informasi bahwa pemilu telah ditutup. Data periode yang ada tetap dapat dibaca melalui halaman dan hak akses yang sesuai.
+- **LOCKED:** tidak ada mutasi. Admin dapat membaca arsip; pengguna biasa tidak dapat membuka bilik suara.
 
-“Lock periode” berarti penguncian logis untuk seluruh record yang berhubungan dengan `election_id` tersebut. Ini berbeda dari perintah SQL `LOCK TABLE` yang hanya mengunci akses selama transaksi. Database harus mencegah `INSERT`, `UPDATE`, atau `DELETE` pada data historis periode terkunci, kecuali pencatatan audit append-only yang memang diizinkan dan tidak mengubah hasil/data pemilu.
+### 6.4 Isolasi Antarperiode
 
-### 5.4 Periode tahunan
+- Setiap tabel terkait pemilu memakai `election_id`.
+- Partisipasi, validasi, dan pemungutan suara per periode berdiri sendiri.
+- Tidak ada pemeriksaan `voted_at` atau status validasi pada periode sebelumnya untuk memutuskan status saat ini.
+- Ketika periode baru dibuka, peserta dibuat atau ditemukan hanya pada periode baru.
+- Tabel PostgreSQL fisik tidak dibuat ulang setiap tahun.
 
-Tidak dibuat tabel fisik baru setiap tahun. Admin membuat record `elections` baru dan mengimpor DPT baru. Struktur tabel yang sama digunakan kembali; `election_id` memisahkan data. Data DPT per periode merupakan snapshot, sehingga perubahan status mahasiswa di masa mendatang tidak mengubah kelayakan historis pada pemilu sebelumnya.
+### 6.5 Penguncian
+
+Penguncian adalah aturan logis per `election_id`, ditegakkan di database, bukan sekadar tombol UI. Pada `LOCKED`, operasi normal `INSERT`, `UPDATE`, dan `DELETE` terhadap data periode ditolak. Pembacaan historis dan ekspor yang diotorisasi tetap dapat dilakukan.
 
 ---
 
-# 6. PRD WEB 1 — VOTING
+## 7. PRD Web 1 — Voting
 
 **Direktori:** `apps/voting/`  
 **Port lokal:** `3010`  
-**Aktor utama:** Voter/mahasiswa  
-**Tujuan:** Memberikan alur login, pengecekan kelayakan, pemungutan suara Kahim dan Senator, serta status partisipasi.
+**Aktor:** Mahasiswa/pemilih
 
-## 6.1 Sasaran pengguna
+### 7.1 Tujuan
 
-Mahasiswa yang terdaftar dalam DPT periode aktif dan memiliki akun Google institusi ITERA terverifikasi. Mahasiswa dapat login dari lokasi mana pun; login tidak membuktikan bahwa ia sudah datang ke TPS dan tidak langsung memberikan hak voting.
+Memberikan pengalaman login yang sederhana, memperlihatkan status verifikasi untuk periode aktif, menampilkan jabatan dan kandidat yang dikonfigurasi Admin, memungkinkan pemilihan yang lengkap, serta memastikan pemilih tidak mengirim suara lebih dari sekali pada periode yang sama.
 
-## 6.2 Fitur dan kebutuhan fungsional
+### 7.2 Halaman Utama
 
-### VOT-FR-01 — Login Google
+1. Halaman masuk Google.
+2. Halaman status periode (belum dibuka, sedang berlangsung, ditutup).
+3. Halaman status pemilih (`PENDING`, `VALIDATED`, atau `VOTED`).
+4. Halaman surat suara dinamis.
+5. Dialog/tampilan konfirmasi sebelum submit.
+6. Halaman selesai setelah suara berhasil disimpan.
+7. Halaman kesalahan akses/koneksi yang aman.
 
-- Halaman awal menampilkan tombol “Masuk dengan akun Google ITERA”.
-- Autentikasi menggunakan Supabase Auth dengan provider Google OAuth.
-- Sistem hanya menerima email yang telah diverifikasi dan domain tepat `student.itera.ac.id` (akhiran email yang valid adalah `@student.itera.ac.id`).
-- Validasi domain dilakukan pada server dari identitas sesi terverifikasi, bukan hanya dari input email atau state browser.
-- NIM tidak boleh dianggap sah hanya karena diekstrak di sisi browser dari bagian email. Sistem harus mencocokkan identitas akun dengan snapshot DPT periode yang aktif. Default yang disarankan: DPT memuat email institusi sehingga pemetaan dilakukan melalui email yang cocok; bila format data sumber tidak menyediakan email, metode pemetaan harus disepakati sebelum implementasi.
-- Akun dengan domain salah, email belum terverifikasi, akun tidak cocok dengan DPT, atau sesi invalid tidak memperoleh akses voting.
+### 7.3 Kebutuhan Fungsional
 
-**Kriteria penerimaan:** akun Google dengan email terverifikasi dan cocok DPT dapat melewati login; Gmail pribadi/domain lain, email tidak terverifikasi, dan akun tidak ada pada DPT ditolak.
+#### VOT-FR-01 — Login
 
-### VOT-FR-02 — Pemilihan periode yang aktif
+- Tampilkan tombol “Masuk dengan Google ITERA”.
+- Gunakan Supabase Auth Google OAuth.
+- Periksa email tepercaya dari sesi dan suffix tepat `@student.itera.ac.id`.
+- Ekstrak NIM sesuai pola email yang disepakati.
+- Email invalid atau pola NIM tidak cocok tidak boleh membuat record partisipan atau menggunakan fungsi pemilu.
 
-- Sistem menentukan periode berdasarkan status database, bukan variabel lokal atau konfigurasi publik `SERVER_ACTIVE`.
-- Default hanya ada satu periode dengan status `OPEN`.
-- Jika tidak ada periode `OPEN`, sistem menampilkan bahwa pemilu belum dibuka atau sudah ditutup.
-- Seluruh query kelayakan, kandidat, validasi, partisipasi, dan voting harus menggunakan `election_id` yang sama.
+#### VOT-FR-02 — Pembuatan Partisipan saat Periode OPEN
 
-### VOT-FR-03 — Gate kelayakan pemilih
+- Jika tidak ada periode `OPEN`, tampilkan pesan bahwa pemilu belum dibuka atau sudah berakhir.
+- Jika ada periode `OPEN`, buat atau gunakan kembali satu record partisipan untuk kombinasi periode dan akun/email.
+- Gunakan operasi upsert/logic transaksi yang aman terhadap login bersamaan.
+- Login berkali-kali tidak menambah record, tidak mereset `validation_status`, tidak mereset `validated_at`, tidak menghapus `validated_by`, dan tidak mengubah/menghapus `voted_at`.
+- Tidak ada `first_login_at`, `last_login_at`, atau timestamp login lain yang dibuat pada tabel bisnis.
 
-Sebelum bilik suara dapat digunakan, backend wajib memeriksa:
+#### VOT-FR-03 — Pemeriksaan Status
 
-1. Sesi Supabase Auth valid.
-2. Email terverifikasi dan domain benar.
-3. Identitas cocok dengan snapshot DPT pada periode `OPEN`.
-4. Status kelayakan DPT adalah `ACTIVE`.
-5. Permintaan validasi periode aktif sudah disetujui.
-6. `has_voted` masih `false`.
-7. Periode tetap `OPEN` ketika transaksi voting dijalankan.
+Status tampilan diturunkan dari data partisipasi:
 
-Menyembunyikan tombol di frontend bukan kontrol keamanan yang memadai. Semua kondisi diperiksa kembali di server/database pada saat suara dikirim.
+1. Jika `voted_at IS NOT NULL`: `VOTED` / “Sudah Memilih”.
+2. Jika `voted_at IS NULL` dan `validation_status = VALIDATED`: `VALIDATED` / “Tervalidasi — siap memilih”.
+3. Jika belum tervalidasi dan belum memilih: `PENDING` / “Belum Diverifikasi”.
 
-### VOT-FR-04 — Antrean validasi dari sisi pemilih
+Tidak ada status `REJECTED`. Email di luar domain ditolak sebelum membuat partisipan; keputusan Validator yang belum disetujui tetap `PENDING`.
 
-- Setelah login yang lolos pemeriksaan domain dan DPT, sistem membuat atau memastikan satu permintaan validasi untuk pemilih dan periode tersebut.
-- Permintaan dibuat secara idempotent: login berulang tidak membuat antrean duplikat.
-- Status awal `PENDING`.
-- Status yang mungkin ditampilkan: `MENUNGGU VERIFIKASI`, `TERVALIDASI`, `VALIDASI DITOLAK`, `SUDAH MEMILIH`, atau status pemilu `DITUTUP`.
-- Jika belum tervalidasi, tampilkan informasi agar mahasiswa meminta pemeriksaan fisik kepada panitia. Tombol refresh tersedia.
-- Setelah Validator menyetujui, mahasiswa dapat menekan refresh untuk mengambil status terbaru. Versi awal tidak mewajibkan Realtime pada halaman pemilih.
+#### VOT-FR-04 — Tampilan Profil
 
-### VOT-FR-05 — Profil pemilih
+- Tampilkan nama tampilan bila tersedia, email institusi, dan NIM hasil ekstraksi.
+- Tampilkan status verifikasi dan timestamp validasi apabila statusnya `VALIDATED`.
+- Tampilkan status “Sudah Memilih” setelah suara berhasil dikonfirmasi oleh backend.
+- Jangan menampilkan pilihan kandidat pada halaman status setelah submit.
 
-Menampilkan informasi terbatas yang diperlukan:
+#### VOT-FR-05 — Gate Akses Bilik Suara
 
-- Nama mahasiswa dari snapshot DPT.
-- NIM.
-- Email institusi.
-- Avatar Google jika tersedia dan telah diizinkan.
-- Status verifikasi dan status penggunaan hak suara.
+Sebelum membuka formulir surat suara, server/database memastikan:
 
-Identitas di UI tidak boleh dianggap sebagai sumber kebenaran bagi endpoint voting. Data penting diambil dari sesi dan database.
+- Ada periode `OPEN`.
+- Ada partisipan pada periode yang benar.
+- `validation_status = VALIDATED`.
+- `voted_at IS NULL`.
+- Setidaknya satu posisi pemilihan dikonfigurasi.
+- Posisi dan kandidat berasal dari `election_id` yang sama.
 
-### VOT-FR-06 — Informasi kandidat
+Pemeriksaan ini diulang saat submit. Menyembunyikan tombol di frontend bukan pengamanan yang cukup.
 
-- Menampilkan kandidat Kahim dan kandidat Senator untuk periode aktif.
-- Informasi kandidat dapat berisi foto, nomor urut, nama, visi, misi, dan program kerja.
-- Konten kandidat dibaca dari data periode aktif; tidak boleh mencampur kandidat dari periode lain.
-- Tombol visi/misi memiliki label dan state yang konsisten, misalnya “Lihat Visi & Misi” dan “Sembunyikan Visi & Misi”.
-- Pilihan suara hanya bisa dilakukan setelah semua gate kelayakan terpenuhi.
-- Kandidat yang bukan bagian dari periode aktif tidak dapat menjadi pilihan melalui manipulasi request.
+#### VOT-FR-06 — Jabatan dan Kandidat Dinamis
 
-### VOT-FR-07 — Pemilihan Kahim dan Senator
+- Baca daftar posisi dari konfigurasi periode, bukan array statis pada kode.
+- Setiap posisi memiliki nama, urutan tampilan, dan kumpulan kandidat.
+- Nama posisi dapat berupa Ketua Umum, Kahim, Sekretaris, Senator, atau nama lain yang ditentukan Admin.
+- Kandidat menampilkan nama, nomor urut bila digunakan, foto, profil, visi, misi, dan program kerja jika tersedia.
+- Posisi dan kandidat dari periode lain tidak boleh tampil.
+- Semua posisi yang dikonfigurasi wajib diisi.
+- Untuk setiap posisi, pemilih wajib memilih tepat satu kandidat.
+- Tidak ada pengaturan minimum/maksimum jumlah pilihan oleh Admin.
 
-- Voter harus memilih tepat satu kandidat Kahim dan tepat satu kandidat Senator.
-- Tombol kandidat berubah dari “Pilih” menjadi “Dipilih” setelah dipilih.
-- Voter dapat mengganti pilihan sebelum konfirmasi final.
-- Submit dinonaktifkan bila salah satu pilihan belum dipilih.
-- Sistem menampilkan ringkasan dua pilihan sebelum konfirmasi akhir.
-- Dialog konfirmasi menyatakan bahwa pilihan akan dikirim dan tidak dapat diubah setelah berhasil dicatat.
-- Setelah konfirmasi, backend memvalidasi ulang kandidat, periode, validasi, dan status `has_voted`.
+#### VOT-FR-07 — Konfirmasi Surat Suara
 
-### VOT-FR-08 — Penyimpanan surat suara yang memisahkan identitas
+- Pemilih memilih tepat satu kandidat di setiap posisi.
+- Sebelum submit, tampilkan ringkasan pilihan berdasarkan nama jabatan dan kandidat.
+- Pengiriman hanya dapat dilakukan setelah semua posisi terisi tepat satu pilihan.
+- Setelah menekan konfirmasi, aplikasi memanggil fungsi voting tepercaya.
+- Backend tidak boleh mempercayai kandidat/posisi dari browser tanpa memeriksa bahwa semua ID benar, aktif pada periode ini, serta masing-masing pilihan tepat satu per posisi.
+- Setelah suara sukses tersimpan, pilihan tidak dapat diganti melalui alur normal.
 
-- Isi pilihan disimpan pada tabel `ballots`.
-- `ballots` tidak boleh menyimpan `nim`, email, `auth_user_id`, `voter_id`, `election_voter_id`, `validation_request_id`, atau `validation_id` yang secara langsung menghubungkan pilihan ke identitas.
-- Tabel `voter_participation` menyimpan status pemakaian hak suara, misalnya `has_voted`.
-- Seluruh penyimpanan ballot dan perubahan status partisipasi dilakukan melalui satu transaksi database tepercaya.
-- Fungsi voting harus mengunci record partisipasi pemilih, memeriksa `has_voted = false`, memvalidasi periode `OPEN`, memasukkan ballot, lalu menandai partisipasi sebagai sudah memilih. Apabila operasi gagal, seluruh transaksi dibatalkan.
-- Permintaan paralel tidak boleh membuat dua ballot untuk satu pemilih pada periode yang sama.
-- UUID ballot harus acak dan tidak boleh menggunakan format ID yang secara eksplisit mengodekan waktu pemungutan suara.
-- Hindari timestamp individual berpresisi tinggi pada ballot jika tidak dibutuhkan. Audit, telemetri, atau log aplikasi tidak boleh mengikat identitas pemilih dengan ID ballot atau pilihan kandidat.
-- Pilihan kandidat tidak dicatat ke log biasa atau audit log yang memuat identitas pemilih.
+#### VOT-FR-08 — Satu Jalur Pengiriman Suara
 
-**Catatan keamanan:** desain ini memisahkan identitas dan pilihan di level aplikasi/database. Karena operasi dilakukan di database yang sama, administrator infrastruktur berprivilege mungkin masih dapat melakukan korelasi dari metadata tertentu. PRD tidak mengklaim anonimitas absolut terhadap administrator database.
+- Hanya fungsi database voting tepercaya yang boleh membuat `ballots` dan `ballot_selections`.
+- Klien tidak memperoleh hak direct `INSERT`, `UPDATE`, atau `DELETE` ke tabel surat suara.
+- Fungsi memperoleh identitas pengguna dari konteks autentikasi yang tepercaya; ia tidak menerima `auth_user_id`, email, NIM, atau participant ID sebagai bukti identitas dari body request.
+- Fungsi mengunci row partisipan yang sesuai, memeriksa ulang status periode, `VALIDATED`, `voted_at IS NULL`, serta validitas semua pilihan.
+- Fungsi membuat satu ballot anonim, menulis selection untuk semua posisi, mengisi `voted_at` pada record partisipan, lalu commit dalam satu transaksi.
+- Bila satu langkah gagal, transaksi dibatalkan seluruhnya.
+- Dua permintaan bersamaan untuk partisipan yang sama maksimal menghasilkan satu suara sukses.
 
-### VOT-FR-09 — Status sesudah memilih
+#### VOT-FR-09 — Selesai dan Login Ulang
 
-- Setelah transaksi berhasil, UI menampilkan pesan terima kasih dan status “Sudah Memilih”.
-- Status dibaca ulang dari backend/database, bukan hanya dari state lokal atau localStorage.
-- Membuka ulang halaman atau login kembali tidak membuka bilik suara lagi.
-- Mengirim ulang request voting harus ditolak oleh fungsi database.
-- Halaman setelah memilih tidak menampilkan pilihan individual yang telah dikirim sebagai data yang dapat diambil kembali.
+- Setelah fungsi database mengembalikan sukses, tampilkan ucapan terima kasih dan status “Sudah Memilih”.
+- Status bersumber dari database, bukan localStorage atau state browser saja.
+- Reload, logout, login ulang, atau tab baru tetap menampilkan `VOTED` untuk periode yang sama.
+- Jika request mengalami timeout, UI memeriksa status partisipasi sebelum mengizinkan retry; jangan menganggap gagal atau sukses hanya dari status jaringan.
+- Periode baru memakai catatan partisipasi baru; status `VOTED` dari periode lama tidak diwariskan.
 
-### VOT-FR-10 — Hasil pemilu
+#### VOT-FR-10 — Informasi Hasil
 
-- Voting tidak menampilkan hasil real-time atau jumlah suara selama pemilu berjalan pada versi awal.
-- Pengumuman hasil dan ekspor hasil dilakukan melalui Admin setelah proses pemungutan suara ditutup, kecuali kebijakan HMIF nantinya menentukan lain.
+- Tidak menampilkan jumlah suara per kandidat selama periode `OPEN`.
+- Saat periode `CLOSED` atau `LOCKED`, hasil agregat dapat tersedia sesuai kebijakan Admin.
+- Tidak tersedia fitur untuk meninjau pilihan individual yang telah dikirim.
 
-## 6.3 Edge cases dan pesan kesalahan Voting
+### 7.4 Edge Cases Voting
 
-| Kondisi | Perilaku yang diharapkan |
+| Kondisi | Perilaku |
 |---|---|
-| Email bukan `@student.itera.ac.id` | Tolak akses dan tampilkan pesan akun institusi diperlukan. |
-| Email belum terverifikasi | Tolak akses sampai identitas dapat diverifikasi. |
-| Email tidak cocok dengan DPT | Tampilkan bahwa akun tidak terdaftar pada DPT periode ini. |
-| Status DPT bukan `ACTIVE` | Tolak voting dan tampilkan status kelayakan yang sesuai tanpa membocorkan data sensitif tambahan. |
-| Belum tervalidasi | Tampilkan status menunggu dan instruksi ke meja Validator. |
-| Validasi ditolak | Tampilkan bahwa verifikasi belum disetujui; minta mahasiswa menemui panitia. |
-| Periode tidak `OPEN` | Tolak submit di UI dan backend. |
-| Pilihan Kahim/Senator belum lengkap | Tahan submit dan tandai pilihan yang belum dipilih. |
-| Dua submit bersamaan | Maksimal satu transaksi berhasil; transaksi lain menerima status sudah memilih. |
-| Koneksi terputus saat submit | Jangan menampilkan sukses tanpa konfirmasi database. Saat reload, periksa status partisipasi sebelum mencoba ulang. |
-| Kandidat berubah atau tidak valid | Tolak request dan minta UI memuat ulang data kandidat. |
-| Pengguna membuka tab kedua | Semua tab tetap tunduk pada status database; submit kedua ditolak bila sudah memilih. |
+| Email di luar domain | Tolak akses; jangan buat record partisipan. |
+| NIM tidak ditemukan pada pola email | Tolak proses partisipasi dan tampilkan pesan format email tidak sesuai. |
+| Tidak ada periode `OPEN` | Tampilkan status bahwa pemilu belum dibuka atau telah ditutup. |
+| Periode `DRAFT` | Tidak membuat record partisipan. |
+| Partisipan `PENDING` | Tampilkan instruksi untuk menemui Validator; jangan buka surat suara. |
+| Partisipan `VALIDATED` | Boleh membuka surat suara selama periode masih `OPEN` dan belum memilih. |
+| `voted_at` sudah terisi | Tampilkan `VOTED`; tolak submit baru. |
+| Pilihan belum lengkap | Jangan submit; tandai jabatan yang belum dipilih. |
+| ID kandidat dimanipulasi | Fungsi database menolak transaksi. |
+| Periode berubah menjadi `CLOSED` sebelum submit | Fungsi database menolak suara. |
+| Dua submit bersamaan | Hanya satu transaksi dapat sukses. |
+| Jaringan gagal setelah submit | Ambil status terbaru sebelum mencoba ulang. |
+| Sudah memilih tahun sebelumnya | Login dan proses validasi periode baru tetap diperbolehkan. |
 
-## 6.4 Kriteria penerimaan Voting
+### 7.5 Kriteria Penerimaan Voting
 
-- [ ] Google OAuth bekerja pada URL development dan production yang diizinkan.
-- [ ] Domain serta status email diverifikasi di server.
-- [ ] Email/NIM harus cocok dengan snapshot DPT periode aktif.
-- [ ] Pengguna yang belum tervalidasi tidak dapat mengirim ballot melalui UI maupun request langsung.
-- [ ] Pilihan harus tepat satu Kahim dan satu Senator.
-- [ ] Ballot tidak memiliki kolom identitas langsung.
-- [ ] Dua request bersamaan tidak dapat menghasilkan suara ganda.
-- [ ] Setelah berhasil, status “Sudah Memilih” tetap benar setelah reload/login ulang.
-- [ ] Periode tertutup/terkunci menolak submit.
-- [ ] Tidak ada pilihan kandidat individual yang masuk ke log aplikasi bersama identitas pemilih.
+- [ ] Domain dan pola email diperiksa di server.
+- [ ] Tidak ada pemeriksaan DPT atau riwayat pemilu sebelumnya.
+- [ ] Catatan partisipan dibuat hanya pada periode `OPEN`.
+- [ ] Login berulang tidak membuat baris baru atau timestamp login di tabel aplikasi.
+- [ ] Status final `VOTED` diturunkan dari `voted_at`.
+- [ ] Partisipan `PENDING` tidak dapat memberikan suara.
+- [ ] Semua posisi aktif wajib dipilih tepat satu kandidat.
+- [ ] Pengiriman hanya melalui satu fungsi database yang tepercaya.
+- [ ] Suara ganda ditolak, termasuk pada permintaan paralel.
+- [ ] Setelah sukses, login ulang tidak membuka voting kembali pada periode sama.
+- [ ] Partisipasi periode baru independen dari periode terdahulu.
 
 ---
 
-# 7. PRD WEB 2 — VALIDATING
+## 8. PRD Web 2 — Validating
 
 **Direktori:** `apps/validating/`  
 **Port lokal:** `3020`  
-**Aktor utama:** Validator  
-**Tujuan:** Menyediakan antrean mahasiswa yang telah login dan memproses verifikasi identitas fisik serta kelayakan pemilih sebelum memberi akses voting.
+**Aktor:** Validator
 
-## 7.1 Prinsip operasional
+### 8.1 Tujuan
 
-- Tidak ada aplikasi Attending pada versi ini.
-- Mahasiswa boleh login dari mana saja dan kapan saja ketika sistem tersedia.
-- Login hanya membuat permintaan validasi; login tidak membuktikan kehadiran fisik dan tidak langsung memberi hak memilih.
-- Validator memeriksa identitas fisik, misalnya KTM atau identitas yang ditetapkan panitia, serta mencocokkan nama/NIM dengan data yang tampil.
-- Hanya Validator dengan akun aktif dan role yang benar yang dapat memproses antrean.
+Memberikan kepada Validator daftar partisipan yang telah login pada periode `OPEN`, beserta identitas minimum dan status validasi. Validator dapat mencari partisipan, memeriksa identitas fisik dan kelayakan sesuai prosedur KMK, lalu menyetujui hak pilih. Sistem tidak membuat antrean dan tidak merekam status penolakan terpisah.
 
-## 7.2 Fitur dan kebutuhan fungsional
+### 8.2 Prinsip Operasional
 
-### VAL-FR-01 — Autentikasi dan otorisasi Validator
+- Catatan partisipan dibuat ketika pengguna login dengan email valid saat periode `OPEN`.
+- Login bukan bukti hadir secara fisik atau bukti anggota KMK.
+- Dashboard adalah daftar partisipan, bukan antrean yang harus diproses berurutan.
+- Tidak ada timestamp login yang ditampilkan/disimpan di tabel aplikasi.
+- Validator hanya membuat perubahan pada status validasi melalui aksi yang disediakan dan terotorisasi.
+- Jika seorang pengguna belum dinilai layak, status tetap `PENDING`; tidak ada aksi `REJECTED`.
 
-- Validator masuk menggunakan akun yang telah disiapkan Admin/Main.
-- Tidak ada pendaftaran akun Validator publik.
-- Sistem memeriksa sesi valid, role `VALIDATOR`, dan status akun aktif pada server.
-- Panitia yang tidak aktif atau tidak memiliki role Validator ditolak meskipun memiliki sesi login yang valid.
-- Sesi panitia memiliki masa berlaku dan dapat diakhiri melalui logout. Batas timeout rinci ditetapkan pada tahap implementasi.
+### 8.3 Halaman
 
-### VAL-FR-02 — Dashboard antrean validasi real-time
+1. Login panitia.
+2. Pemilihan/peringkasan periode aktif.
+3. Dashboard daftar partisipan.
+4. Filter dan pencarian.
+5. Detail partisipan.
+6. Dialog konfirmasi verifikasi.
+7. Riwayat verifikasi yang dilakukan.
+8. Indikator koneksi Realtime dan refresh manual.
 
-- Menampilkan permintaan validasi `PENDING` dari periode yang sedang `OPEN`.
-- Daftar diperbarui melalui Supabase Realtime setelah perubahan database yang diizinkan.
-- Informasi minimum yang ditampilkan: nama, NIM, email institusi, status DPT, waktu permintaan, dan status antrean.
-- Validator hanya boleh membaca kolom yang diperlukan untuk verifikasi.
-- Data surat suara, kandidat yang dipilih, atau ballot ID tidak pernah ditampilkan.
-- Jika koneksi realtime putus dan pulih, dashboard melakukan refetch dari database untuk menyinkronkan status terbaru.
-- Sediakan tombol refresh manual sebagai fallback.
-- Jangan menampilkan antrean dari periode lain secara tidak sengaja.
+### 8.4 Kebutuhan Fungsional
 
-### VAL-FR-03 — Pencarian dan pemeriksaan pemilih
+#### VAL-FR-01 — Login dan Role Gate
 
-- Validator dapat membuka detail minimum dari permintaan yang dipilih.
-- Sistem menampilkan data snapshot DPT dan status kelayakan periode tersebut.
-- Hanya pemilih dengan status `ACTIVE` pada snapshot DPT yang dapat disetujui.
-- Status `INACTIVE`, `GRADUATED`, tidak ada di DPT, atau data identitas yang tidak cocok menyebabkan validasi ditolak.
-- Validator wajib mencocokkan mahasiswa yang hadir secara fisik dengan informasi di layar sebelum menyetujui.
-- Sistem tidak boleh menganggap keberadaan request login sebagai bukti identitas fisik.
+- Validator login melalui Supabase Auth.
+- Sesudah autentikasi, sistem membandingkan email sesi dengan daftar `staff_access` yang aktif dan mempunyai role `VALIDATOR`.
+- Email yang tidak berada di allowlist aktif tidak boleh menggunakan Web Validating, meskipun dapat login ke Supabase Auth.
+- Tidak ada pendaftaran Validator oleh publik.
 
-### VAL-FR-04 — Menyetujui validasi
+#### VAL-FR-02 — Daftar Partisipan
 
-- Validator menekan aksi “Setujui Validasi” setelah pemeriksaan fisik.
-- Server memeriksa role, status periode, status DPT, request, dan bahwa permintaan belum diproses.
-- Sistem mengubah status permintaan menjadi `VALIDATED`, mencatat Validator dan waktu keputusan.
-- Status validasi hanya bisa ditulis oleh fungsi/endpoint yang berwenang; pemilih tidak dapat mengubah status melalui browser atau API langsung.
-- Constraint database menjamin satu status validasi efektif per pemilih per periode.
-- Setelah berhasil, antrean dan status ditampilkan sebagai telah tervalidasi.
+- Dashboard menampilkan semua partisipan yang memiliki record pada periode terkait.
+- Nama tampilan (bila tersedia), email, NIM, status validasi, `validated_at`, `validated_by`, dan status sudah/belum memilih dapat ditampilkan.
+- Tidak menampilkan waktu login, karena timestamp login tidak disimpan di tabel aplikasi.
+- Daftar tidak menunjukkan status online/offline; record menunjukkan akun yang pernah tercatat pada periode itu.
+- Partisipan tetap tampil setelah logout dan login ulang.
 
-### VAL-FR-05 — Menolak validasi
+#### VAL-FR-03 — Filter dan Pencarian
 
-- Validator dapat menolak permintaan ketika identitas atau kelayakan tidak cocok.
-- Penolakan memerlukan alasan terpilih atau catatan singkat agar keputusan dapat diaudit. Hindari memasukkan data sensitif yang tidak perlu.
-- Status menjadi `REJECTED`; pemilih tidak bisa voting.
-- Mekanisme pengajuan ulang harus mencegah spam. Rekomendasi awal: hanya Validator/Admin yang dapat mengembalikan permintaan ke `PENDING` setelah pemeriksaan dan alasan dicatat.
+Filter minimum:
 
-### VAL-FR-06 — Mencegah validasi ganda
+- **Semua** — semua record partisipan pada periode yang dipilih.
+- **Pending / Belum Diverifikasi** — `validation_status = PENDING` dan `voted_at IS NULL`.
+- **Validated / Tervalidasi** — `validation_status = VALIDATED` dan `voted_at IS NULL`.
+- **Voted / Sudah Memilih** — `voted_at IS NOT NULL`.
 
-- Login ulang tidak membuat antrean ganda untuk pemilih dan periode yang sama.
-- Dua Validator yang membuka request sama tidak boleh keduanya menyelesaikan perubahan yang bertentangan tanpa deteksi konflik.
-- Endpoint memeriksa status terbaru dalam transaksi sebelum menulis keputusan.
-- Constraint unik pada pemilih-periode menjadi pertahanan di database, bukan hanya logika UI.
+Pencarian dapat memakai email, NIM, atau nama tampilan. Default sorting dapat berdasarkan email atau NIM; tidak ada sorting berdasarkan waktu login. Filter dan pencarian hanya memengaruhi tampilan dan tidak mengubah status data.
 
-### VAL-FR-07 — Audit aktivitas Validator
+#### VAL-FR-04 — Pemeriksaan Fisik dan Verifikasi
 
-Audit log mencatat tindakan administratif validasi yang relevan, seperti:
+- Validator membuka detail partisipan.
+- Validator mencocokkan profil/email/NIM dengan orang yang hadir secara fisik dan memeriksa kelayakan keanggotaan sesuai SOP KMK.
+- Sistem tidak otomatis menentukan keanggotaan KMK dan tidak memakai DPT.
+- Tombol aksi utama adalah “Verifikasi”. Tidak ada tombol atau status `REJECTED`.
+- Jika Validator belum dapat menyetujui, ia membiarkan record `PENDING`.
+- Sebelum menyimpan, server memeriksa role Validator aktif, periode `OPEN`, dan status validasi saat ini.
+- Persetujuan menyimpan `validation_status = VALIDATED`, `validated_at = now()` dan `validated_by`.
+- Persetujuan berulang tidak boleh menghapus timestamp atau mengganti Validator/waktu awal tanpa tindakan koreksi terotorisasi.
+- Tidak dapat memvalidasi setelah periode `CLOSED` atau `LOCKED`.
+- Partisipan yang sudah `VOTED` tidak dapat diproses ulang untuk mengubah keputusan validasi melalui operasi normal.
 
-- Validator yang memproses request.
-- Periode pemilu.
-- Aksi `VALIDATE_VOTER` atau `REJECT_VALIDATION`.
-- Waktu tindakan.
-- ID request terkait.
-- Alasan penolakan bila ada.
+#### VAL-FR-05 — Realtime
 
-Audit log tidak boleh berisi pilihan kandidat atau ballot ID. Akses untuk membaca atau mengekspor audit log dibatasi sesuai role.
+- Daftar diperbarui saat record partisipan baru dibuat atau status validasi berubah.
+- Realtime digunakan sebagai pemberitahuan/perbaruan tampilan, bukan sebagai sumber kebenaran.
+- Saat koneksi pulih, aplikasi melakukan query ulang untuk menyamakan tampilan dengan database.
+- Sediakan refresh manual.
+- Payload tidak boleh memuat isi surat suara atau pilihan kandidat.
 
-## 7.3 Edge cases dan pesan kesalahan Validating
+#### VAL-FR-06 — Audit
 
-| Kondisi | Perilaku yang diharapkan |
+- Setiap persetujuan validasi mencatat `validated_by` dan `validated_at` pada record partisipan.
+- Tindakan penting seperti penetapan/penonaktifan Validator dan perubahan status periode juga tercatat di audit log oleh sistem/Admin.
+- Tidak ada log pilihan kandidat individual.
+
+### 8.5 Edge Cases Validating
+
+| Kondisi | Perilaku |
 |---|---|
-| Tidak ada permintaan baru | Tampilkan keadaan kosong dan opsi refresh. |
-| Request dari periode lama | Tidak dapat disetujui untuk periode baru. |
-| DPT tidak ditemukan | Tolak validasi dan catat alasan. |
-| Status DPT `INACTIVE`/`GRADUATED` | Tolak validasi. |
-| Mahasiswa belum hadir secara fisik | Jangan setujui hanya berdasarkan data login. |
-| Request sudah divalidasi oleh Validator lain | Tampilkan status terbaru dan cegah double action. |
-| Request sudah ditolak | Voting tetap terkunci; pengajuan ulang mengikuti prosedur berwenang. |
-| Periode berubah menjadi `CLOSED` atau `LOCKED` | Tidak menerima keputusan validasi baru, kecuali operasi baca yang diizinkan. |
-| Realtime terputus | Tampilkan indikator koneksi dan sediakan refresh/refetch. |
-| Sesi panitia habis | Arahkan kembali ke login tanpa mengirim tindakan tak terautentikasi. |
-| Hak akses dicabut ketika dashboard terbuka | Operasi berikutnya ditolak di server dan sesi diarahkan keluar/refresh. |
+| Email/akun tidak ada di allowlist Validator | Tolak akses. |
+| Tidak ada periode aktif | Tampilkan pesan tidak ada pemilu `OPEN`. |
+| Partisipan tidak ditemukan | Tampilkan pesan dan jangan membuat data manual secara bebas. |
+| Partisipan belum diperiksa | Tetap `PENDING`; Validator dapat memeriksa kemudian. |
+| Partisipan sudah `VALIDATED` | Tampilkan waktu dan Validator yang menyetujui; hindari persetujuan ganda. |
+| Partisipan sudah `VOTED` | Tampilkan status sudah memilih; jangan buka isi surat suara. |
+| Periode ditutup saat halaman terbuka | Backend menolak aksi validasi baru. |
+| Dua Validator mengklik bersamaan | Operasi atomik/conditional update memastikan satu keputusan validasi yang tercatat. |
+| Realtime terputus | Tampilkan indikator dan gunakan refresh/refetch saat koneksi pulih. |
 
-## 7.4 Kriteria penerimaan Validating
+### 8.6 Kriteria Penerimaan Validating
 
-- [ ] Hanya Validator aktif yang bisa membuka dashboard dan memproses request.
-- [ ] Request login muncul di antrean tanpa refresh manual pada koneksi normal.
-- [ ] Request tidak duplikat akibat login berulang.
-- [ ] Validator melihat data minimum yang cukup untuk mencocokkan identitas fisik.
-- [ ] Status DPT yang tidak memenuhi syarat tidak bisa disetujui.
-- [ ] Keputusan validasi dicatat dengan pelaku dan waktu.
-- [ ] Request yang telah diproses tidak dapat disetujui dua kali.
-- [ ] Sesi/Reatime terputus tidak menyebabkan data usang dianggap otoritatif.
-- [ ] Tidak ada akses ke isi surat suara atau pilihan kandidat individual.
+- [ ] Hanya email Validator aktif yang dapat mengakses aplikasi.
+- [ ] Dashboard menampilkan daftar persisten, bukan antrean.
+- [ ] Tidak ada timestamp login pada tabel aplikasi atau filter waktu login.
+- [ ] Filter Semua, Pending, Validated, dan Voted bekerja.
+- [ ] Pencarian email, NIM, dan nama tampilan bekerja.
+- [ ] Tidak ada status/tombol `REJECTED`.
+- [ ] Validasi hanya dapat diberikan saat periode `OPEN`.
+- [ ] Persetujuan menyimpan timestamp dan pelaku.
+- [ ] Validator tidak dapat melihat pilihan surat suara individual.
+- [ ] Realtime dan refresh ulang menampilkan data yang konsisten.
 
 ---
 
-# 8. PRD WEB 3 — ADMIN/MAIN
+## 9. PRD Web 3 — Admin/Main
 
 **Direktori:** `apps/admin/`  
-**Port lokal:** `3030` (usulan)  
-**Aktor utama:** Admin/Main  
-**Tujuan:** Mengelola seluruh siklus hidup periode pemilu, DPT, kandidat, akun panitia, status periode, rekapitulasi, dan ekspor CSV.
+**Port lokal usulan:** `3030`  
+**Aktor:** Admin/Main
 
-## 8.1 Autentikasi dan otorisasi Admin/Main
+### 9.1 Tujuan
 
-- Akun Admin/Main harus dibuat atau diotorisasi secara administratif.
-- Tidak ada pendaftaran publik.
-- Role database yang disarankan: `ADMIN`; label UI: “Admin/Main”.
-- Sistem mengecek status akun dan role pada server untuk setiap operasi sensitif.
-- Role admin tidak boleh ditentukan hanya dari email, query parameter, localStorage, atau state frontend.
-- Seluruh tindakan Admin/Main penting harus memiliki audit log.
+Menyediakan satu panel administrasi untuk mengelola periode pemilu, menetapkan email Validator, mengatur jabatan dan kandidat, membuka/menutup/mengunci periode, melihat statistik partisipasi, memeriksa hasil setelah penutupan, dan mengekspor CSV.
 
-## 8.2 Manajemen periode
+### 9.2 Halaman Utama
 
-### ADM-FR-01 — Membuat periode
+1. Login Admin/Main.
+2. Dashboard ringkasan periode.
+3. Daftar dan detail periode.
+4. Form membuat/mengubah periode `DRAFT`.
+5. Pengelolaan jabatan/posisi.
+6. Pengelolaan kandidat dan foto.
+7. Pengelolaan email Validator.
+8. Konfirmasi buka/tutup/kunci periode.
+9. Statistik partisipasi saat `OPEN`.
+10. Rekapitulasi dan ekspor setelah `CLOSED`.
+11. Arsip periode `LOCKED` (read-only).
+12. Riwayat audit administratif.
 
-- Admin membuat periode baru dengan tahun ajaran/label yang unik.
-- Periode baru berstatus `DRAFT`.
-- Sistem mencegah dua record untuk periode akademik yang sama bila kebijakan satu record-per-tahun diterapkan.
-- Periode baru memulai data DPT, kandidat, antrean validasi, partisipasi, ballot, dan hasil dari keadaan kosong.
-- Data historis tidak disalin secara otomatis dari periode sebelumnya kecuali ada proses impor/penyalinan konfigurasi yang eksplisit dan ditinjau.
+### 9.3 Kebutuhan Fungsional
 
-### ADM-FR-02 — Membuka pemilu
+#### ADM-FR-01 — Login dan Hak Akses
 
-Sebelum membuka periode, sistem memeriksa:
+- Login melalui Supabase Auth.
+- Email harus terdaftar sebagai role `ADMIN` aktif pada `staff_access`.
+- Admin/Main pertama di-bootstrap melalui Supabase Dashboard atau SQL/migration terkontrol.
+- Tidak ada pendaftaran Admin publik atau peningkatan role sendiri.
+- Semua operasi sensitif diverifikasi server-side.
 
-- DPT telah diimpor dan valid.
-- Minimal ada satu kandidat aktif Kahim dan satu kandidat aktif Senator; jumlah minimum per kategori dapat ditetapkan KPU HMIF.
-- Tidak ada kesalahan konfigurasi kritis.
-- Tidak ada periode lain yang sedang `OPEN`.
-- Periode belum `LOCKED`.
+#### ADM-FR-02 — Manajemen Periode
 
-Admin harus mengonfirmasi pembukaan. Perubahan status dan pelaku dicatat.
+- Admin dapat membuat record periode baru dengan label/nama periode dan status awal `DRAFT`.
+- Periode baru menggunakan struktur tabel yang sama dan `election_id` baru.
+- Tidak ada pembuatan tabel SQL fisik baru tiap tahun.
+- Admin dapat melihat daftar periode lama beserta statusnya.
+- Periode historis tidak digunakan untuk menentukan kelayakan periode baru.
+- Hanya satu periode boleh `OPEN` secara global.
+- Admin membuka, menutup, dan mengunci periode secara manual.
+- Setiap transisi status memeriksa keadaan sebelumnya, role Admin, dan kondisi kesiapan yang relevan.
+- Status `CLOSED` atau `LOCKED` tidak dapat dikembalikan ke `OPEN` melalui UI normal.
 
-### ADM-FR-03 — Menutup pemilu
+#### ADM-FR-03 — Konfigurasi Jabatan Dinamis
 
-- Admin menutup pemilu secara manual.
-- Setelah status `CLOSED`, transaksi voting baru ditolak oleh database walaupun halaman Voting masih terbuka di browser.
-- Admin masih dapat membaca ringkasan dan memeriksa hasil.
-- Admin boleh membuka kembali periode `CLOSED` hanya melalui aksi khusus yang meminta alasan dan dicatat di audit log.
+- Pada `DRAFT`, Admin dapat membuat posisi/jabatan pemilihan dengan nama bebas dan urutan tampil.
+- Contoh: Ketua Umum, Kahim, Sekretaris, Senator, atau nama lain.
+- Satu periode boleh memiliki satu atau banyak posisi.
+- Tidak ada nama jabatan yang di-hardcode ke dalam voting frontend.
+- Semua posisi yang dibuat untuk surat suara wajib diisi.
+- Pemilih wajib memilih tepat satu kandidat untuk setiap posisi.
+- Admin tidak mengatur min/max jumlah pilihan; aturan tersebut tetap satu pilihan per posisi.
+- Sebelum membuka periode, setiap posisi harus mempunyai setidaknya satu kandidat yang aktif.
+- Admin dapat mengubah atau menghapus posisi hanya saat `DRAFT` dan sebelum kandidat/suara terhubung dengan periode yang terbuka.
 
-### ADM-FR-04 — Mengunci periode
+#### ADM-FR-04 — Manajemen Kandidat
 
-- Admin mengunci periode secara manual setelah pemungutan suara selesai dan pemeriksaan hasil dilakukan.
-- Penguncian hanya dapat dilakukan dari `CLOSED`.
-- Sebelum locking, sistem menampilkan konfirmasi final, jumlah partisipasi, jumlah ballot, serta hasil agregat untuk diperiksa.
-- Saat lock berhasil, status menjadi `LOCKED` dan waktu/pelaku/alasan lock dicatat.
-- Database menolak perubahan normal pada data periode terkunci, termasuk DPT, kandidat, request validasi, partisipasi, ballot, dan konfigurasi pemilu.
-- Hasil agregat final dapat disimpan sebagai snapshot hasil pada saat locking.
-- Audit log tetap dapat menerima catatan append-only yang diperlukan untuk mencatat tindakan penguncian, tetapi tidak boleh mengubah data hasil pemilu.
-- Periode `LOCKED` tidak dapat dibuka kembali dari UI normal pada versi awal.
+- Admin dapat membuat dan mengubah kandidat selama `DRAFT`.
+- Data kandidat dapat meliputi nama, nomor urut opsional, foto, profil singkat, visi, misi, dan program kerja.
+- Jumlah kandidat dapat ditentukan sesuai kebutuhan pemilihan; tidak ada konstanta jumlah kandidat di frontend.
+- Setiap kandidat terhubung ke tepat satu posisi dan satu periode.
+- Kandidat dan posisi harus berasal dari periode yang sama.
+- Foto diunggah ke Supabase Storage; database menyimpan path/referensi, bukan blob gambar.
+- Selama `DRAFT`, Admin dapat mengganti foto. Setelah `OPEN`, upload, update, atau penghapusan file kandidat untuk periode itu ditolak oleh policy Storage.
+- Setelah `OPEN`, perubahan normal pada nama, nomor urut, posisi, foto, visi, misi, dan program kerja dibekukan.
 
-## 8.3 Manajemen DPT
+#### ADM-FR-05 — Manajemen Validator
 
-### ADM-FR-05 — Impor DPT melalui CSV
+- Admin dapat menambahkan email Validator ke allowlist.
+- Admin dapat menonaktifkan/mengaktifkan email Validator.
+- Penambahan/perubahan role harus tercatat di audit log.
+- Akun Validator harus login menggunakan email yang cocok dengan allowlist aktif.
+- Menambahkan email ke daftar tidak membuat akun Supabase Auth otomatis; pengguna tetap melakukan autentikasi secara normal.
+- Admin tidak boleh membagikan service-role key atau membuat akses admin di browser.
 
-- Admin dapat mengunggah CSV ke periode yang masih `DRAFT`.
-- Kolom minimum yang disarankan: `nim`, `name`, `institutional_email`, `student_status`. Nama kolom final ditetapkan pada desain database dan dokumentasi impor.
-- NIM harus string sembilan digit; jangan mengonversinya menjadi angka yang dapat menghilangkan nol di depan.
-- Email harus valid dan menggunakan domain mahasiswa ITERA yang benar jika email menjadi kunci pemetaan login.
-- `student_status` harus memakai nilai yang diizinkan, misalnya `ACTIVE`, `INACTIVE`, atau `GRADUATED`.
-- Sebelum menyimpan, tampilkan pratinjau: jumlah baris, jumlah valid, jumlah error, duplikasi NIM/email, status tak dikenal, dan contoh error.
-- Duplikasi di dalam file dan benturan dengan data yang ada harus dilaporkan secara jelas.
-- Impor bersifat atomik: jika validasi final gagal, sistem tidak meninggalkan setengah data hasil impor.
-- Import ulang membutuhkan strategi eksplisit: replace DPT periode dalam status `DRAFT`, atau upsert dengan laporan perubahan. Default yang disarankan adalah validasi/pratinjau dahulu lalu replace/commit atomik ketika dikonfirmasi.
-- Setelah periode `OPEN`, DPT dikunci dari perubahan normal. Koreksi darurat membutuhkan prosedur Admin dan audit yang jelas.
+#### ADM-FR-06 — Statistik Saat OPEN
 
-### ADM-FR-06 — Tinjau data DPT
+Admin dapat melihat angka agregat berikut:
 
-- Admin dapat mencari/filter berdasarkan NIM, nama, status, dan status partisipasi.
-- Admin dapat melihat statistik total DPT, pemilih aktif, request validasi, jumlah tervalidasi, dan jumlah telah memilih.
-- Tampilan administrasi tidak menampilkan pilihan kandidat individual.
-- Akses data NIM/email dibatasi kepada role yang berwenang.
+- Jumlah akun/partisipan unik yang telah tercatat untuk periode tersebut.
+- Jumlah partisipan `PENDING`.
+- Jumlah partisipan `VALIDATED` yang belum memilih.
+- Jumlah partisipan yang `VOTED`.
 
-## 8.4 Manajemen kandidat
+Saat status `OPEN`, Admin tidak boleh melihat jumlah suara per kandidat atau isi surat suara. Karena tidak ada DPT/jumlah populasi anggota sebagai denominator, sistem tidak mengklaim persentase partisipasi dari seluruh anggota KMK. Jika persentase dari partisipan yang sudah tercatat ditampilkan pada tahap implementasi berikutnya, label dan denominatornya harus eksplisit agar tidak disalahartikan sebagai persentase kehadiran seluruh anggota.
 
-### ADM-FR-07 — CRUD kandidat
+#### ADM-FR-07 — Menutup dan Mengunci Periode
 
-- Admin mengelola kandidat untuk periode tertentu.
-- Setiap kandidat mempunyai kategori `KAHIM` atau `SENATOR`.
-- Data minimum: ID, periode, kategori, nomor urut, nama kandidat, foto opsional, visi, misi, program kerja, dan status aktif.
-- Nomor urut harus unik dalam kombinasi periode dan kategori.
-- Kandidat tidak dapat dihapus/diubah melalui operasi normal ketika periode `OPEN`, `CLOSED`, atau `LOCKED` jika perubahan berpotensi memengaruhi hasil atau tampilan surat suara. Rekomendasi: data kandidat final setelah periode dibuka.
-- Foto kandidat disimpan di lokasi yang sesuai, tanpa menempatkan secret atau file administratif sensitif pada bucket publik.
+- Admin menutup periode dengan tindakan manual dan konfirmasi.
+- Setelah `CLOSED`, fungsi voting serta validasi baru ditolak.
+- Admin dapat memeriksa agregat suara dan mengekspor hasil.
+- Admin mengunci periode setelah pemeriksaan akhir.
+- Sebelum `LOCKED`, UI menjelaskan bahwa data terkait akan menjadi read-only melalui operasi normal.
+- Lock disimpan sebagai status periode dan ditegakkan oleh kebijakan/fungsi database untuk semua tabel terkait.
+- Penguncian tidak hanya menyembunyikan tombol edit pada frontend.
+- Setelah `LOCKED`, Admin masih boleh membaca laporan dan mengekspor data yang diizinkan.
 
-## 8.5 Manajemen panitia
+#### ADM-FR-08 — Rekapitulasi Hasil
 
-### ADM-FR-08 — Akun Validator
+- Hasil dihitung per periode, per posisi, dan per kandidat.
+- Rekap baru tersedia untuk Admin setelah status `CLOSED` atau `LOCKED`.
+- Rekap hanya berupa agregat: jumlah suara per kandidat dan statistik agregat yang relevan.
+- Admin tidak dapat melihat daftar pilihan individual dari peserta tertentu.
+- Query rekap tidak boleh memerlukan penggabungan ballot dengan tabel identitas partisipan.
+- Ketika periode `LOCKED`, hasil harus tetap konsisten karena isi suara tidak dapat berubah melalui operasi normal.
 
-- Admin dapat mengotorisasi akun pengguna sebagai Validator berdasarkan user ID Supabase Auth atau email institusi yang telah diverifikasi sesuai kebijakan organisasi.
-- Tidak ada pendaftaran publik untuk Validator.
-- Admin dapat mengaktifkan atau menonaktifkan status panitia.
-- Penonaktifan harus segera memengaruhi permintaan berikutnya dan tindakan sensitif.
-- Perubahan role dicatat di audit log.
+#### ADM-FR-09 — Ekspor CSV
 
-### ADM-FR-09 — Akun Admin/Main
+- Sediakan kemampuan ekspor CSV untuk hasil agregat dan laporan partisipasi administratif sebagai keluaran terpisah.
+- CSV hasil tidak berisi email, NIM, `auth_user_id`, participant ID, atau pilihan individual.
+- CSV partisipasi hanya tersedia bagi Admin/Main dan tidak memasangkan identitas dengan pilihan kandidat.
+- Format kolom CSV rinci akan diputuskan saat implementasi; tahap PRD ini hanya menetapkan pemisahan dan batas akses.
+- Aktivitas ekspor dicatat di audit log tanpa menyimpan isi file sensitif secara penuh.
+- Nilai teks yang berasal dari pengguna harus ditangani agar tidak dieksekusi sebagai formula berbahaya pada aplikasi spreadsheet.
 
-- Akun Admin/Main dibuat melalui proses terbatas; tidak boleh ada self-registration publik.
-- Perubahan role Admin/Main harus dicatat.
-- Versi awal menggunakan satu role administrasi gabungan agar pengelolaan sederhana, tetapi akses kredensial dan tindakan sensitif tetap perlu dijaga ketat.
+#### ADM-FR-10 — Audit
 
-## 8.6 Dashboard dan rekapitulasi
+Audit log mencatat peristiwa administratif penting, misalnya:
 
-### ADM-FR-10 — Ringkasan operasional
+- Bootstrap/perubahan akses staf bila dapat dicatat.
+- Penambahan atau penonaktifan email Validator.
+- Pembuatan/perubahan konfigurasi periode saat `DRAFT`.
+- Perubahan jabatan/kandidat selama `DRAFT`.
+- Perubahan status `DRAFT → OPEN → CLOSED → LOCKED`.
+- Ekspor CSV.
+- Operasi koreksi berprivilege jika kelak disediakan.
 
-Menampilkan agregat per periode:
+Audit log tidak mencatat token OAuth, secret, password, pilihan kandidat individual, atau pasangan identitas dengan ID ballot. Login pengguna umum tidak dicatat sebagai timestamp login pada tabel bisnis.
 
-- Total DPT.
-- Jumlah mahasiswa eligible/aktif.
-- Jumlah permintaan validasi pending, validated, dan rejected.
-- Jumlah pemilih yang sudah menggunakan hak suara.
-- Tingkat partisipasi: jumlah `has_voted` dibagi jumlah DPT eligible, dengan definisi denominator yang dinyatakan jelas.
-- Status dan jumlah ballot yang berhasil dicatat.
-- Rincian jumlah suara per kandidat hanya ditampilkan setelah periode `CLOSED`, bukan ketika `OPEN`.
+### 9.4 Validasi Pembukaan Pemilu
 
-Semua angka harus berasal dari query database yang otoritatif. UI tidak menghitung hasil voting dari data yang diambil browser secara parsial.
+Sebelum `DRAFT` dapat diubah menjadi `OPEN`, sistem memeriksa:
 
-### ADM-FR-11 — Rekapitulasi kandidat
+- Belum ada periode lain yang `OPEN`.
+- Ada setidaknya satu posisi pemilihan.
+- Setiap posisi memiliki setidaknya satu kandidat aktif.
+- Seluruh kandidat terhubung ke posisi/periode yang benar.
+- Semua konfigurasi wajib lengkap.
+- Storage foto kandidat yang diperlukan dapat dibaca oleh Voting.
+- Konfigurasi dibekukan setelah transisi sukses.
 
-- Saat periode `OPEN`, dashboard Admin menampilkan metrik partisipasi dan jumlah suara yang tercatat, tetapi tidak menampilkan rincian per kandidat secara live. Ini mengurangi risiko hasil sementara memengaruhi keputusan operasional atau persepsi pemilih.
-- Setelah periode `CLOSED`, Admin dapat memeriksa rekapitulasi Kahim dan Senator untuk rekonsiliasi.
-- Persentase dihitung berdasarkan denominator yang jelas—default: persentase suara sah pada kategori pemilihan tersebut, bukan seluruh DPT, kecuali kebijakan resmi menentukan lain.
-- Total ballot harus konsisten dengan perhitungan suara untuk dua kategori.
-- Hasil tidak dihubungkan dengan identitas pemilih.
-- Ketika periode `LOCKED`, sistem menyimpan snapshot hasil final agar laporan final stabil.
+Tidak ada persyaratan minimum dua kandidat pada PRD versi ini; jumlah kandidat dikelola Admin. Minimal satu kandidat per posisi diperlukan agar posisi tidak kosong.
 
-## 8.7 Ekspor CSV
+### 9.5 Edge Cases Admin
 
-### ADM-FR-12 — Ekspor hasil agregat
-
-CSV hasil memuat data seperti:
-
-- `academic_year`
-- `election_name`
-- `candidate_category`
-- `candidate_number`
-- `candidate_name`
-- `votes_count`
-- `vote_share_percent`
-- `total_valid_ballots` atau denominator yang dipakai
-
-CSV ini tidak memuat NIM, email, user ID, ballot ID individual, timestamp individual suara, atau pilihan pemilih.
-
-### ADM-FR-13 — Ekspor laporan administratif
-
-- Laporan DPT/partisipasi boleh diekspor sebagai file terpisah oleh Admin/Main yang berwenang.
-- Kolom yang diperbolehkan: NIM, nama, email, status DPT, status validasi, dan `has_voted` sesuai kebutuhan.
-- File tidak boleh memiliki kolom pilihan Kahim atau Senator.
-- Setiap ekspor dicatat di audit log (siapa, kapan, periode, jenis ekspor, jumlah baris) tanpa menyimpan isi file sensitif di log.
-- CSV harus menangani UTF-8 dan escaping dengan benar.
-- Nilai teks dari sumber yang berpotensi ditafsirkan spreadsheet sebagai formula harus diamankan saat ekspor untuk mencegah CSV/formula injection.
-
-## 8.8 Edge cases dan pesan kesalahan Admin
-
-| Kondisi | Perilaku yang diharapkan |
+| Kondisi | Perilaku |
 |---|---|
-| Label tahun ajaran duplikat | Tolak pembuatan periode atau minta Admin membuka periode yang sudah ada. |
-| DPT tidak valid | Jangan commit; tampilkan error per baris. |
-| Kandidat belum lengkap | Blokir pembukaan pemilu dan tampilkan kandidat/kategori yang belum siap. |
-| Periode lain masih `OPEN` | Blokir pembukaan periode baru pada konfigurasi default satu periode aktif. |
-| Mencoba mengubah DPT saat `OPEN` | Tolak melalui server dan database. |
-| Mencoba mengunci periode saat `OPEN` | Minta tutup pemilu terlebih dahulu. |
-| Mencoba mengubah data `LOCKED` | Tolak melalui constraint/guard database dan catat percobaan relevan. |
-| Ekspor tidak diizinkan | Tolak request dan catat penolakan yang relevan. |
-| Sesi Admin kedaluwarsa | Minta login ulang sebelum operasi sensitif. |
-| Hasil kandidat tidak cocok dengan total ballot | Tampilkan peringatan rekonsiliasi; jangan izinkan locking final sampai ketidaksesuaian diselidiki. |
+| Admin mencoba membuat periode dengan label duplikat | Tolak atau minta label periode yang unik. |
+| Ada periode lain berstatus `OPEN` | Blokir pembukaan periode baru. |
+| Posisi belum memiliki kandidat | Blokir pembukaan dan jelaskan posisi yang perlu dilengkapi. |
+| Mengubah posisi/kandidat saat `OPEN` | Database menolak. |
+| Menutup periode | Konfirmasi tindakan dan jelaskan voting tidak lagi menerima suara. |
+| Mengunci ketika masih `OPEN` | Wajib menutup terlebih dahulu. |
+| Mengubah data `LOCKED` | Tolak melalui semua jalur tulis normal. |
+| Email Validator tidak valid/duplikat | Validasi format dan keunikan sebelum menyimpan. |
+| Validator dinonaktifkan | Tolak akses operasional setelah perubahan otorisasi berlaku. |
+| Rekap dipanggil saat `OPEN` | Tolak akses hasil kandidat; hanya statistik partisipasi tersedia. |
+| Ekspor oleh role selain Admin | Tolak akses. |
 
-## 8.9 Kriteria penerimaan Admin
+### 9.6 Kriteria Penerimaan Admin
 
-- [ ] Admin dapat membuat periode baru dengan status `DRAFT`.
-- [ ] Admin dapat mengimpor DPT melalui pratinjau dan validasi.
-- [ ] Impor yang gagal tidak meninggalkan data parsial.
-- [ ] Admin dapat mengelola kandidat Kahim dan Senator untuk periode yang benar.
-- [ ] Admin dapat membuka/menutup pemilu secara manual.
-- [ ] Admin dapat mengunci periode hanya setelah ditutup.
-- [ ] Database menolak perubahan normal pada periode `LOCKED`.
-- [ ] Rekapitulasi konsisten dengan jumlah ballot.
-- [ ] CSV hasil tidak mengandung identitas pemilih atau ballot-level choices.
-- [ ] CSV administratif dipisahkan dari CSV hasil.
-- [ ] Aktivitas sensitif Admin/Main tercatat pada audit log.
+- [ ] Admin dapat membuat periode `DRAFT` tanpa DPT.
+- [ ] Admin dapat mengatur jabatan dengan nama bebas.
+- [ ] Admin dapat mengatur jumlah kandidat, detail kandidat, dan foto.
+- [ ] Semua posisi wajib dipilih tepat satu kandidat oleh pemilih.
+- [ ] Email Validator dapat ditambahkan/dinonaktifkan melalui Admin.
+- [ ] Admin/Main pertama dapat di-bootstrap secara terkontrol.
+- [ ] Pembukaan/penutupan/penguncian dilakukan manual.
+- [ ] Hanya satu periode dapat `OPEN`.
+- [ ] Posisi/kandidat tidak dapat diubah setelah `OPEN`.
+- [ ] Admin hanya melihat statistik partisipasi saat `OPEN`, bukan suara per kandidat.
+- [ ] Rekap agregat tersedia setelah `CLOSED`.
+- [ ] CSV hasil dan CSV administratif terpisah.
+- [ ] Data periode `LOCKED` tidak dapat diubah melalui operasi normal.
 
 ---
 
-## 9. Model Data Konseptual
+## 10. Model Data Konseptual
 
-Model ini adalah baseline kebutuhan, bukan SQL final. Nama kolom, enum, tipe, index, foreign key, dan kebijakan final ditetapkan dalam dokumen desain database/migration.
+Model di bawah merupakan baseline yang perlu diturunkan menjadi migration SQL dan diuji. Penamaan/tipe final dapat disesuaikan secara konsisten pada tahap implementasi.
 
-### 9.1 Tabel utama yang disarankan
+### 10.1 Tabel Utama
 
-| Tabel | Isi / tanggung jawab | Constraint/logika penting |
+| Tabel | Tanggung jawab | Aturan penting |
 |---|---|---|
-| `elections` | Periode pemilu, status, pelaku/waktu lifecycle | Periode akademik unik; status ditransisikan melalui fungsi server tepercaya |
-| `election_voters` | Snapshot DPT per periode: NIM, nama, email institusi, status eligibility | UNIQUE `(election_id, nim)`; UNIQUE `(election_id, institutional_email)` bila email wajib dan unik |
-| `staff_profiles` | Pemetaan `auth.users` ke role dan status aktif | Role `VALIDATOR` atau `ADMIN`; tidak ada self-assignment role |
-| `candidates` | Kandidat Kahim/Senator per periode | UNIQUE `(election_id, category, candidate_number)`; referensi kandidat wajib sesuai periode |
-| `voter_validation_requests` | Permintaan verifikasi dan hasil keputusan Validator | Satu request efektif per `(election_id, election_voter_id)`; pelaku dan waktu keputusan |
-| `voter_participation` | Status sudah menggunakan hak suara | UNIQUE `(election_id, election_voter_id)`; `has_voted` default false |
-| `ballots` | Satu ballot dengan satu kandidat Kahim dan satu kandidat Senator | Tidak menyimpan identitas pemilih; ID acak; referensi kandidat harus berasal dari periode yang sama |
-| `election_result_totals` | Snapshot rekap agregat saat periode difinalisasi/dikunci | Hanya agregat; tidak menyimpan identitas pemilih atau ballot ID |
-| `audit_logs` | Audit aksi Admin/Main dan Validator | Append-only; tidak menyimpan pilihan individual atau menghubungkan identitas dengan ballot |
+| `elections` | Metadata periode, status, pelaku/waktu transisi | Satu `election_id` per periode; maksimal satu `OPEN` secara global. |
+| `staff_access` | Allowlist email dan role staf | Role `ADMIN` atau `VALIDATOR`; email dinormalisasi; tidak ada self-assignment. |
+| `election_participants` | Identitas akun yang tercatat pada periode, status validasi, waktu validasi dan suara | Unik berdasarkan periode+email serta periode+auth user; tidak ada timestamp login aplikasi. |
+| `election_positions` | Jabatan/posisi dinamis per periode | Semua posisi yang aktif harus wajib dipilih tepat satu kandidat. |
+| `candidates` | Kandidat untuk posisi tertentu | Memiliki `election_id`/`position_id` yang konsisten; konfigurasi beku setelah `OPEN`. |
+| `ballots` | Wadah anonim untuk satu surat suara sukses | Berisi ID acak dan `election_id`; tidak menyimpan identitas atau timestamp pemilih yang rinci. |
+| `ballot_selections` | Pilihan kandidat per posisi dalam ballot | Satu pilihan per posisi pada satu ballot; kandidat harus cocok dengan posisi/periode. |
+| `audit_logs` | Jejak tindakan Admin/Validator yang relevan | Tidak berisi isi pilihan individual, token, atau secret. |
 
-### 9.2 Catatan penting untuk relasi ballot
+Tidak ada tabel DPT, `election_voters`, `attending`, `sign_data`, atau antrean validasi terpisah.
 
-`ballots` boleh menyimpan `election_id`, `kahim_candidate_id`, dan `senator_candidate_id`, tetapi tidak boleh memiliki foreign key ke `election_voters`, `voter_participation`, atau `voter_validation_requests`. Relasi kandidat harus memastikan kandidat yang dipilih berasal dari periode yang sama dengan ballot, misalnya menggunakan composite foreign key/constraint yang sesuai.
+### 10.2 Kolom Konseptual `elections`
 
-Fungsi voting boleh menerima sesi pemilih sebagai konteks untuk memvalidasi hak pilih, tetapi tidak boleh menyalin identitas itu ke row ballot atau log aplikasi bersama pilihan.
+- `id` — UUID primary key.
+- `name` — nama tampilan periode/pemilu.
+- `academic_year` atau `period_key` — label unik periode, misalnya `2026/2027`.
+- `status` — `DRAFT`, `OPEN`, `CLOSED`, `LOCKED`.
+- `created_by` — Admin pembuat.
+- `created_at` — waktu pembuatan periode.
+- `opened_by`, `opened_at` — dicatat saat dibuka.
+- `closed_by`, `closed_at` — dicatat saat ditutup.
+- `locked_by`, `locked_at` — dicatat saat dikunci.
 
-### 9.3 Hubungan konseptual
+Timestamp lifecycle ini bukan timestamp login mahasiswa.
+
+### 10.3 Kolom Konseptual `staff_access`
+
+- `id` — UUID.
+- `email_normalized` — email staf yang diizinkan.
+- `role` — `ADMIN` atau `VALIDATOR`.
+- `is_active` — status izin.
+- `created_by` — Admin yang menambahkan.
+- `created_at`, `updated_at` — waktu perubahan akses staf.
+
+Email Admin/Main pertama diinisialisasi melalui proses terkontrol. UI Admin dapat menambah atau menonaktifkan Validator; aturan tambahan untuk mengganti/menonaktifkan Admin utama perlu dilindungi agar tidak terjadi penguncian akses administratif.
+
+### 10.4 Kolom Konseptual `election_participants`
+
+- `id` — UUID.
+- `election_id` — periode.
+- `auth_user_id` — FK/logical reference ke `auth.users.id`.
+- `email_normalized` — email institusi sebagai identitas bisnis utama.
+- `nim` — sembilan digit yang diekstrak dari email.
+- `display_name` — nama tampilan dari profil Google bila tersedia.
+- `validation_status` — hanya `PENDING` atau `VALIDATED`.
+- `validated_at` — timestamp validasi; null saat `PENDING`.
+- `validated_by` — referensi Validator yang memvalidasi.
+- `voted_at` — timestamp ketika suara berhasil dicatat; null jika belum memilih.
+
+Tidak ada `first_login_at`, `last_login_at`, `created_at`, atau `updated_at` pada tabel ini yang digunakan untuk mencatat waktu login. Status tampilan dihitung sebagai berikut:
+
+- `voted_at IS NOT NULL` → `VOTED`.
+- `voted_at IS NULL AND validation_status = 'VALIDATED'` → `VALIDATED`.
+- Selain itu → `PENDING`.
+
+Constraint integritas memastikan `voted_at` tidak dapat terisi jika belum `VALIDATED` dan `validated_at` belum tercatat. `VOTED` adalah status tampilan turunan, bukan nilai ketiga pada `validation_status`.
+
+Keunikan yang wajib:
+
+- `UNIQUE (election_id, email_normalized)`.
+- `UNIQUE (election_id, auth_user_id)`.
+
+NIM bukan kunci login dan tidak dipakai untuk membandingkan riwayat antarperiode. Konflik email/akun harus dihentikan, bukan secara otomatis membuat duplikat atau menggabungkan identitas.
+
+### 10.5 Kolom Konseptual `election_positions`
+
+- `id` — UUID.
+- `election_id` — periode.
+- `name` — nama jabatan.
+- `display_order` — urutan pada surat suara.
+- `is_active` — apakah posisi tampil pada konfigurasi `DRAFT`.
+- `created_by` dan timestamp administrasi sesuai kebutuhan.
+
+Setiap posisi yang ikut pemilu wajib diisi. Tidak ada kolom min/max pilihan yang dapat dikonfigurasi; aturan tetap tepat satu pilihan.
+
+### 10.6 Kolom Konseptual `candidates`
+
+- `id` — UUID.
+- `election_id` — periode.
+- `position_id` — posisi.
+- `candidate_number` — nomor urut opsional sesuai kebutuhan.
+- `name` — nama kandidat.
+- `photo_path` — path Supabase Storage.
+- `profile`, `vision`, `mission`, `work_program` — konten kandidat, bisa kosong sesuai kebutuhan.
+- `is_active` — digunakan pada konfigurasi `DRAFT`.
+
+Keunikan nomor urut diterapkan dalam scope posisi/periode jika nomor urut digunakan. Hubungan posisi-kandidat harus dijaga agar kandidat dari periode lain tidak bisa dipilih.
+
+### 10.7 `ballots` dan `ballot_selections`
+
+`ballots` menyimpan ID acak dan `election_id`, tanpa identitas pemilih dan tanpa timestamp submission individual yang tidak diperlukan. `ballot_selections` menyimpan referensi ballot, posisi, dan kandidat, tetapi tidak menghubungkan selection ke peserta.
+
+Aturan integritas:
+
+- Satu `ballot` dihasilkan untuk satu transaksi voting sukses.
+- Satu `ballot` memiliki tepat satu `ballot_selection` per posisi pada periode tersebut.
+- Semua posisi wajib pada konfigurasi periode harus terwakili.
+- Kandidat harus berasal dari posisi dan periode yang benar.
+- Insert ballot/selection hanya diizinkan melalui fungsi voting.
+- Tidak ada FK dari `ballots` atau `ballot_selections` ke `election_participants`, `auth.users`, email, NIM, atau `validated_by`.
+
+Karena ballot tidak berelasi langsung ke identitas, pencegahan suara ganda dilakukan melalui transaksi fungsi voting yang mengunci record partisipan dan memeriksa `voted_at IS NULL` sebelum menyisipkan ballot.
+
+### 10.8 `audit_logs`
+
+Kolom konseptual dapat mencakup `id`, `actor_auth_user_id`, `actor_role`, `election_id`, `action`, `target_type`, `target_id` (jika aman), `reason` (jika diperlukan untuk aksi khusus), dan `created_at`. Audit log tidak boleh mengandung secret, token, isi surat suara, atau pasangan identitas pemilih dan ID ballot. Login mahasiswa umum tidak dicatat sebagai timestamp di tabel aplikasi.
+
+### 10.9 Diagram Konseptual
 
 ```mermaid
 erDiagram
-    ELECTIONS ||--o{ ELECTION_VOTERS : contains
-    ELECTIONS ||--o{ CANDIDATES : has
-    ELECTIONS ||--o{ VOTER_VALIDATION_REQUESTS : receives
-    ELECTIONS ||--o{ VOTER_PARTICIPATION : tracks
+    ELECTIONS ||--o{ ELECTION_PARTICIPANTS : records
+    ELECTIONS ||--o{ ELECTION_POSITIONS : configures
     ELECTIONS ||--o{ BALLOTS : receives
-    ELECTIONS ||--o{ ELECTION_RESULT_TOTALS : snapshots
     ELECTIONS ||--o{ AUDIT_LOGS : records
-    STAFF_PROFILES ||--o{ VOTER_VALIDATION_REQUESTS : processes
-    ELECTION_VOTERS ||--o| VOTER_VALIDATION_REQUESTS : requests
-    ELECTION_VOTERS ||--o| VOTER_PARTICIPATION : participates
-    CANDIDATES ||--o{ BALLOTS : selected_as
+    STAFF_ACCESS ||--o{ ELECTION_PARTICIPANTS : validates
+    ELECTION_POSITIONS ||--o{ CANDIDATES : has
+    BALLOTS ||--|{ BALLOT_SELECTIONS : contains
+    ELECTION_POSITIONS ||--o{ BALLOT_SELECTIONS : selected_for
+    CANDIDATES ||--o{ BALLOT_SELECTIONS : selected
 ```
 
-Diagram adalah hubungan konseptual. `BALLOTS` sengaja tidak memiliki relasi ke `ELECTION_VOTERS` atau `VOTER_PARTICIPATION`.
+Diagram ini konseptual. Hubungan pemilih ke ballot memang sengaja tidak dibuat.
 
 ---
 
-## 10. Keamanan dan Privasi
+## 11. Aturan Surat Suara dan Rekapitulasi
 
-### SEC-01 — Autentikasi bukan otorisasi
+### 11.1 Satu Fungsi Database sebagai Jalur Voting
 
-Validnya sesi hanya membuktikan pengguna berhasil login. Setiap operasi tetap memeriksa role, status akun, periode, dan hak tindakan.
+Sebuah fungsi database tepercaya (misalnya `cast_vote`) menjadi satu-satunya jalur untuk menulis surat suara. Klien tidak mengirim identitas sebagai bukti siapa pemilihnya; fungsi menggunakan identitas dari konteks autentikasi.
 
-### SEC-02 — Domain email dan DPT
+Urutan konseptual dalam satu transaksi:
 
-- Gunakan identitas email hasil sesi OAuth yang sudah diverifikasi.
-- Domain harus tepat `student.itera.ac.id`.
-- Cocokkan email dengan snapshot DPT yang telah diimpor.
-- Jangan mempercayai NIM atau email yang dikirim melalui payload browser tanpa pencocokan server-side.
+1. Tentukan pengguna terautentikasi dari konteks server/database.
+2. Ambil periode `OPEN` yang valid dan record partisipan untuk pengguna/periode itu.
+3. Kunci record partisipan menggunakan mekanisme transaksi yang sesuai.
+4. Periksa `validation_status = VALIDATED`.
+5. Pastikan `voted_at IS NULL`.
+6. Pastikan pilihan mencakup setiap posisi wajib tepat satu kandidat.
+7. Pastikan setiap kandidat milik posisi dan periode yang benar.
+8. Masukkan satu `ballots` anonim.
+9. Masukkan seluruh `ballot_selections`.
+10. Isi `voted_at` pada partisipan dan commit transaksi.
 
-### SEC-03 — RLS dan SQL grants
+Jika ada kegagalan, seluruh transaksi dibatalkan. Retry setelah timeout harus memeriksa status partisipasi agar request yang sebenarnya sukses tidak membuat pengguna mengira suaranya gagal.
 
-- Aktifkan RLS pada tabel yang terekspos ke API.
-- Buat kebijakan terpisah untuk `SELECT`, `INSERT`, `UPDATE`, dan `DELETE`.
-- Berikan grant SQL minimum yang diperlukan.
-- Uji kebijakan allow dan deny untuk role `anon`, `authenticated`, Validator, Admin, dan mahasiswa.
-- Jangan menganggap RLS saja cukup untuk integritas; gunakan constraint, fungsi database, dan guard periode.
+### 11.2 Keamanan Fungsi
 
-### SEC-04 — Kunci/service role
+- Direct `INSERT`, `UPDATE`, dan `DELETE` ke `ballots`/`ballot_selections` ditolak untuk klien aplikasi biasa.
+- Hak `EXECUTE` fungsi voting diberikan hanya kepada role yang benar-benar memerlukannya; akses `anon` dan role lain dicabut bila tidak diperlukan.
+- Jika menggunakan `SECURITY DEFINER`, fungsi wajib memakai `search_path` aman (disarankan kosong) dan nama objek schema-qualified. Fungsi juga harus memeriksa kepemilikan/hak pengguna di dalam body; grant execute saja tidak membatasi data yang dapat diakses fungsi.
+- Fungsi tidak mengembalikan kandidat yang dipilih sesudah ballot tersimpan; cukup status sukses dan status partisipasi.
 
-- Supabase service-role/secret key hanya digunakan di server tepercaya.
-- Jangan memasukkannya ke environment variable yang terekspos ke browser atau ke repository.
-- Semua environment file rahasia masuk `.gitignore`; sediakan `.env.example` tanpa nilai rahasia.
+### 11.3 Rekapitulasi
 
-### SEC-05 — Integritas voting
+- Rekap dihitung dari `ballot_selections`, dikelompokkan berdasarkan periode, posisi, dan kandidat.
+- Saat `OPEN`, Admin hanya menerima statistik partisipasi, bukan tally per kandidat.
+- Saat `CLOSED` atau `LOCKED`, fungsi rekap agregat dapat diakses Admin/Main.
+- Fungsi rekap tidak menyertakan email/NIM/participant ID dan tidak mengeluarkan baris pilihan individual.
+- Hasil mencakup jumlah suara tiap kandidat dan total suara pada posisi tersebut. Perlakuan suara kosong/tidak sah tidak dibutuhkan jika semua posisi diwajibkan terisi dan server menolak submission tidak lengkap.
 
-- Pengiriman suara melewati satu fungsi database dengan transaksi atomik.
-- Fungsi memeriksa status periode, kelayakan, validasi, pilihan kandidat, dan status partisipasi.
-- Batasi direct insert/update pada tabel partisipasi dan ballot.
-- Fungsi berprivilege tinggi hanya dapat dieksekusi oleh role yang diperlukan; tetapkan `search_path` yang aman dan referensi objek secara eksplisit.
-- Constraint database tetap menjadi garis pertahanan terakhir terhadap duplikasi.
+### 11.4 Kerahasiaan dan Batas Anonimitas
 
-### SEC-06 — Kerahasiaan pilihan
+Desain ini menerapkan pemisahan logis: tabel partisipasi mengetahui siapa yang telah memilih, sedangkan tabel ballot mengetahui pilihan tanpa identitas langsung. Ini bukan bukti anonimitas kriptografis yang kuat terhadap administrator infrastruktur. Timestamp `voted_at` pada tabel partisipasi tidak boleh dipasangkan ke timestamp pada ballot karena ballot tidak menyimpan timestamp individual. Tetap ada potensi korelasi melalui timing transaksi, log platform, atau akses berprivilege; risiko ini wajib dinilai sebelum pemilu dengan kebutuhan kerahasiaan tinggi.
 
-- Tidak menyimpan NIM/user ID/email/validation ID di `ballots`.
-- Tidak membuat log yang menghubungkan pilihan individual dengan identitas.
-- Hasil hanya tersedia sebagai agregat.
-- Batasi akses mentah ke ballot, termasuk terhadap Admin aplikasi.
-- Evaluasi korelasi waktu, log, backup, dan akses infrastruktur sebelum pemilu resmi.
-- HMAC-SHA256 bukan enkripsi yang dapat dibalik dan bukan jaminan anonimitas; tidak digunakan sebagai pengganti desain anonimitas.
-
-### SEC-07 — Audit log
-
-Catat tindakan sensitif: login/admin provisioning bila relevan, impor DPT, perubahan kandidat, perubahan status periode, validasi/penolakan, penguncian, ekspor CSV, serta upaya operasi terlarang yang relevan. Audit log bersifat append-only untuk operasi normal. Jangan memasukkan password, token OAuth, secret, pilihan kandidat individual, atau isi CSV sensitif ke log.
-
-### SEC-08 — Penguncian periode
-
-Penguncian harus dijalankan oleh fungsi berotorisasi yang memverifikasi status `CLOSED`, melakukan rekonsiliasi, membuat snapshot hasil, mencatat pelaku/waktu/alasan, lalu mengubah status menjadi `LOCKED` dalam transaksi yang sesuai. Semua jalur tulis ke data periode harus memeriksa status tersebut. Jangan mengandalkan frontend.
+HMAC-SHA256 bukan enkripsi yang dapat dibalik dan tidak digunakan sebagai pengganti desain anonim ballot. Isi pilihan harus tersedia untuk penghitungan sehingga model hash satu arah lama tidak digunakan sebagai penyimpanan hasil utama.
 
 ---
 
-## 11. Supabase Realtime dan Antrean
+## 12. Keamanan, Privasi, dan Otorisasi
 
-- Supabase PostgreSQL merupakan sumber kebenaran antrean validasi.
-- Supabase Realtime digunakan untuk memberitahu dashboard Validator bahwa antrean berubah.
-- Payload Realtime hanya berisi data yang memang boleh dilihat Validator; bila perlu, frontend menerima ID/perubahan lalu mengambil detail melalui query berotorisasi.
-- RLS dan konfigurasi replication harus diperiksa serta diuji untuk setiap tabel realtime.
-- Realtime bukan jaminan bahwa semua pesan akan selalu diterima; dashboard menyediakan refetch/refresh untuk sinkronisasi ulang.
-- Jangan membuat antrean berdasarkan presence/online status saja. Presence koneksi bukan bukti bahwa mahasiswa berhak atau sudah hadir secara fisik.
-- Kuota dan batas Realtime Free Plan harus diperiksa ulang sebelum peluncuran karena batas paket dapat berubah.
+### 12.1 Autentikasi vs Otorisasi
 
----
+Autentikasi menjawab siapa yang login; otorisasi menentukan tindakan yang boleh dilakukan. Sesi Supabase Auth yang valid tidak otomatis memberikan role Validator/Admin. Setiap operasi sensitif memeriksa role aktif di server atau fungsi database.
 
-## 12. Cron/Heartbeat untuk Proyek Free
+### 12.2 RLS dan Hak SQL
 
-Tujuan heartbeat adalah mengurangi risiko proyek Supabase Free dijeda karena aktivitas rendah, bukan menjadwalkan pemilu.
+- RLS wajib diterapkan pada tabel yang dapat diakses melalui API.
+- Kebijakan baca/tulis dirancang terpisah menurut tabel, role, dan `election_id`.
+- Voter hanya dapat membaca data partisipasinya sendiri dan informasi kandidat yang boleh ditampilkan.
+- Validator dapat membaca daftar partisipan pada periode operasional dan mengubah status validasi melalui jalur resmi; tidak boleh membaca ballot mentah.
+- Admin/Main dapat mengelola konfigurasi selama `DRAFT`, mengubah lifecycle, dan meminta agregat sesuai status periode; tidak dapat membaca pilihan individual melalui UI normal.
+- `anon` tidak dapat membaca data partisipasi, data staf, ballot, selection, atau audit log.
+- Semua jalur langsung dan melalui RPC diuji, termasuk operasi `SELECT`, `INSERT`, `UPDATE`, dan `DELETE`.
 
-Persyaratan:
+### 12.3 Service Role dan Secret
 
-1. Heartbeat tidak boleh mengubah `elections.status` atau mengeksekusi pembukaan, penutupan, atau penguncian.
-2. Jadwal dapat menggunakan scheduler eksternal yang melakukan request ringan dan terotorisasi ke endpoint/operasi health-check yang aman.
-3. Endpoint tidak mengembalikan data pemilih, data suara, secret, atau informasi sensitif.
-4. Catat keberhasilan/kegagalan secara minimal tanpa menulis banyak data.
-5. Heartbeat merupakan best effort dan tidak menjamin proyek tetap aktif atau selalu tersedia. Aktivitas rendah tetap dapat menyebabkan jeda menurut ketentuan Supabase Free.
-6. Prosedur backup dan pemulihan belum termasuk cakupan implementasi versi awal, tetapi perlu ditinjau ulang sebelum pemilu sungguhan.
+- Secret/service-role key hanya boleh digunakan di lingkungan server tepercaya yang membutuhkannya.
+- Jangan menggunakan key tersebut pada browser, bundle publik, repository, atau file `.env.example` dengan nilai nyata.
+- `.env.local` dan file rahasia diabaikan oleh Git.
+- Operasi yang dapat dilakukan dengan RLS biasa tidak perlu memakai service role.
 
----
+### 12.4 Penguncian Konfigurasi dan Data
 
-## 13. Kebutuhan Nonfungsional
+- Semua perubahan posisi/kandidat dibatasi pada status `DRAFT`.
+- Upload/perubahan/penghapusan foto kandidat di Storage juga dibatasi pada `DRAFT`.
+- Semua operasi perubahan data periode memeriksa status `elections` terkait.
+- Perubahan status periode melalui fungsi terkontrol yang memeriksa transisi legal dan role Admin.
+- `LOCKED` menolak mutasi normal walaupun request dilakukan dari endpoint/API lain yang bukan halaman web.
 
-### NFR-01 — Keamanan
+### 12.5 Validasi Input
 
-- Semua trafik production menggunakan HTTPS.
-- Tidak ada secret di client bundle/repository.
-- RLS aktif dan dites pada semua tabel API-exposed.
-- Operasi voting sensitif dilakukan pada server/database.
-- Sesi staf kedaluwarsa sesuai kebijakan yang ditetapkan saat implementasi; logout mengakhiri sesi yang berlaku.
+- Email dinormalisasi dan domain dicocokkan secara tepat.
+- NIM diekstrak di server dari pola email; tidak dipercaya dari client input.
+- Data posisi/kandidat divalidasi dengan skema server-side.
+- Semua ID yang dikirim klien dicek terhadap periode/posisi terkait.
+- File foto diperiksa tipe, ukuran, dan content type, dengan bucket/policy yang sesuai.
 
-### NFR-02 — Integritas data
+### 12.6 Audit Log
 
-- Gunakan foreign key, unique constraint, check constraint, dan transaksi yang sesuai.
-- NIM diperlakukan sebagai string sembilan digit, bukan bilangan aritmetika.
-- Semua catatan periode harus memiliki `election_id`.
-- Periode `LOCKED` menolak operasi tulis normal.
+Audit minimal mencatat keputusan validasi (pelaku dan waktu tersedia di participant record), perubahan akses staf, pembuatan/perubahan konfigurasi ketika `DRAFT`, transisi status periode, dan ekspor CSV. Audit tidak menyimpan password, token OAuth, secret, pilihan individual, atau korelasi identitas dan ballot.
 
-### NFR-03 — Performa
+### 12.7 Batasan
 
-- Target awal: status/kelayakan dan operasi utama merespons dalam p95 < 2 detik di lingkungan uji yang merepresentasikan beban target, tidak termasuk waktu login pihak ketiga.
-- Target awal: antrean Validator memperlihatkan perubahan dalam p95 < 5 detik pada koneksi normal.
-- Angka tersebut harus diverifikasi melalui uji beban sebelum peluncuran; jangan menganggap kuota Free otomatis cukup untuk jumlah pengguna apa pun.
-
-### NFR-04 — Kegunaan dan aksesibilitas
-
-- UI responsif pada laptop/desktop dan layar ponsel.
-- Status penting ditulis dengan label teks, bukan warna saja.
-- Dialog konfirmasi dapat dioperasikan dengan keyboard dan memiliki label yang jelas.
-- Pesan error menjelaskan tindakan berikutnya tanpa membocorkan rahasia atau data pemilih lain.
-
-### NFR-05 — Pemeliharaan
-
-- Perubahan database lewat migration di repository.
-- Gunakan TypeScript untuk model dan fungsi aplikasi.
-- Validasi request dengan skema yang eksplisit.
-- Ada lint, type-check, build, dan pengujian database di CI.
-- Dokumentasi menjelaskan konfigurasi environment, cara menjalankan tiga aplikasi, dan cara mengatur Supabase/OAuth tanpa menyertakan secret.
-
-### NFR-06 — Multi-periode
-
-- Query setiap aplikasi harus memilih `election_id` yang sah dan tidak mencampurkan data antarperiode.
-- Snapshot DPT periode lama tetap tidak berubah setelah periode dikunci.
-- Constraint mencegah seorang mahasiswa memiliki lebih dari satu record DPT efektif untuk periode yang sama.
+- Domain email membuktikan kecocokan pada kebijakan aplikasi, bukan keanggotaan KMK. Validator yang menentukan kelayakan berdasarkan prosedur KMK.
+- Akses administrator database berprivilege dapat lebih luas daripada akses Admin aplikasi. Pemisahan tabel bukan jaminan anonimitas absolut terhadap pemilik infrastruktur.
+- Sebelum pemilu nyata diperlukan review keamanan, pengujian serangan dasar, dan keputusan organisasi mengenai tingkat jaminan kerahasiaan yang dituntut.
 
 ---
 
-## 14. Pengujian dan QA
+## 13. Supabase Realtime
 
-### 14.1 Pengujian unit
-
-- Validasi email/domain.
-- Validasi format NIM.
-- Validasi status periode dan transisi status.
-- Validasi data kandidat dan kategori.
-- CSV parser dan pelaporan error per baris.
-- Perhitungan rekapitulasi.
-
-### 14.2 Pengujian integrasi database
-
-- Unique constraint DPT, antrean validasi, dan partisipasi.
-- Pemilih periode A tidak memperoleh kelayakan otomatis pada periode B.
-- Pemilih yang tidak tervalidasi tidak dapat memanggil fungsi voting dengan sukses.
-- Dua request voting bersamaan menghasilkan maksimal satu ballot.
-- Kegagalan di tengah transaksi membatalkan ballot dan perubahan status partisipasi bersama-sama.
-- Periode `CLOSED` dan `LOCKED` menolak ballot baru.
-- Periode `LOCKED` menolak perubahan kandidat, DPT, request validasi, dan partisipasi melalui jalur normal.
-- Pengguna `anon`, mahasiswa, Validator, dan Admin masing-masing tidak dapat melakukan operasi di luar izinnya.
-
-### 14.3 Pengujian end-to-end
-
-- Login dengan akun Google domain sah dan tidak sah.
-- Login cocok DPT, antrean dibuat, Validator menyetujui, pemilih refresh, lalu dapat memilih.
-- Validator menolak pemilih dan pemilih tetap tidak dapat voting.
-- Voting lengkap dan status sudah memilih bertahan setelah reload.
-- Login ulang atau request POST ulang tidak membuat suara kedua.
-- Admin membuat periode kedua dan data periode pertama tidak ikut berubah.
-- Admin mengekspor rekap CSV dan memverifikasi tidak ada identitas-pilihan dalam file.
-- Admin mengunci periode dan membuktikan data periode tidak dapat dimodifikasi lewat UI/API normal.
-- Dashboard Validator pulih setelah Realtime disconnect/reconnect.
-
-### 14.4 Checklist go-live minimum
-
-- [ ] Google OAuth redirect URI production telah disetel.
-- [ ] Domain email dan pemetaan DPT telah diuji.
-- [ ] Tidak ada service-role key pada frontend.
-- [ ] Security Advisor dan RLS policies telah diperiksa.
-- [ ] Voting concurrency test lulus.
-- [ ] Periode CLOSED/LOCKED benar-benar menolak write.
-- [ ] Rekapitulasi konsisten dengan ballot.
-- [ ] CSV hasil dan CSV administratif terpisah.
-- [ ] Simulasi seluruh alur selesai dari login hingga hasil.
-- [ ] Batas Free Plan dan risiko pause telah dipahami panitia.
+- Supabase PostgreSQL tetap menjadi sumber kebenaran.
+- Supabase Realtime memperbarui daftar Validator saat partisipan baru tercatat atau status validasi berubah.
+- Tidak ada antrean FIFO dan tidak ada status online/presence sebagai indikator kehadiran.
+- Tidak ada timestamp login yang dikirim sebagai bagian data partisipan.
+- Dashboard tidak dapat menerima payload yang mengandung pilihan kandidat individual.
+- Tabel yang dipakai untuk Postgres Changes/Broadcast harus dikonfigurasi secara eksplisit.
+- RLS/otorisasi harus diuji untuk setiap subscription; tidak semua record boleh dikirim kepada semua client.
+- Saat koneksi putus, UI menunjukkan status koneksi dan menyediakan refresh/refetch saat koneksi kembali.
+- Realtime tidak memberi hak validasi otomatis dan tidak dapat menggantikan pengecekan ulang pada server.
+- Perubahan hak Validator harus diperhitungkan terhadap koneksi yang sudah terbuka dan masa berlaku token; jangan mengandalkan cache role tanpa batas.
 
 ---
 
-## 15. Rencana Implementasi Bertahap
+## 14. Cron/Heartbeat dan Batas Paket Gratis
 
-### Tahap 1 — Fondasi repository dan skema
+### 14.1 Tujuan
 
-- Membuat monorepo dan tiga aplikasi.
-- Menyiapkan Supabase project, Auth, environment, migration, enum, tabel, constraints, dan indexes.
-- Menyusun model periode, snapshot DPT, kandidat, validation request, partisipasi, ballot, audit, dan hasil.
+Cron/heartbeat hanya merupakan upaya untuk mengurangi risiko proyek Supabase Free dijeda karena tidak aktif. Cron tidak digunakan untuk membuka, menutup, mengunci, atau menjadwalkan pemilu.
 
-### Tahap 2 — Keamanan database
+### 14.2 Persyaratan
 
-- Mengaktifkan RLS dan SQL grants.
-- Membuat fungsi perubahan status periode.
-- Membuat fungsi impor DPT transaksional.
-- Membuat fungsi validasi.
-- Membuat fungsi `cast_vote()` transaksional.
-- Membuat fungsi locking/finalisasi dan rekap agregat.
-- Menulis pengujian untuk jalur allow/deny dan race condition.
+- Heartbeat hanya melakukan operasi kesehatan ringan yang aman dan tidak mengubah data pemilu.
+- Heartbeat tidak menyentuh `elections.status`, kandidat, partisipan, validasi, atau ballot.
+- Penggunaan scheduler eksternal seperti GitHub Actions dapat dievaluasi jika diperlukan.
+- Heartbeat adalah best effort, bukan jaminan uptime dan tidak menjamin proyek Free tidak akan dijeda.
+- Kondisi proyek, kuota Realtime, koneksi, dan status layanan harus diuji kembali sebelum periode pemilu.
 
-### Tahap 3 — Admin/Main
+### 14.3 Di Luar Cakupan
 
-- Login admin.
-- Membuat dan mengelola periode.
-- Impor dan review DPT.
-- Manajemen kandidat dan panitia.
-- Kontrol OPEN/CLOSED/LOCKED.
-- Dashboard rekap dan ekspor CSV.
-
-### Tahap 4 — Validating
-
-- Login panitia.
-- Antrean permintaan validasi.
-- Supabase Realtime.
-- Aksi approve/reject dengan audit.
-- Sinkronisasi ulang saat Realtime putus.
-
-### Tahap 5 — Voting
-
-- Google OAuth.
-- Pemetaan identitas ke DPT.
-- Status kelayakan dan validasi.
-- Tampilan kandidat Kahim/Senator.
-- Konfirmasi serta transaksi submit.
-- Tampilan sudah memilih.
-
-### Tahap 6 — Integrasi dan simulasi
-
-- Tes proses penuh.
-- Tes concurrency, penolakan akses, locking, dan multi-periode.
-- Uji ekspor CSV.
-- Uji load sesuai perkiraan jumlah pemilih.
-- Tinjau keamanan independen sebelum pemilu produksi.
+- Penjadwalan otomatis pembukaan/penutupan pemilu.
+- Membuat periode secara otomatis.
+- Mengunci periode secara otomatis.
+- Menjamin ketersediaan tanpa intervensi.
 
 ---
 
-## 16. Risiko, Batasan, dan Keputusan yang Masih Perlu Ditetapkan
+## 15. Kebutuhan Nonfungsional
 
-### 16.1 Risiko Supabase Free
+### 15.1 Konsistensi Data
 
-Proyek Free dapat dijeda ketika aktivitas pengguna database rendah dalam periode yang ditentukan Supabase. Heartbeat/scheduler hanya upaya mengurangi risiko ini dan bukan jaminan uptime. Kuota database, storage, Realtime, egress, serta koneksi perlu diverifikasi ulang menjelang penggunaan karena ketentuan layanan dapat berubah.
+- Operasi kritis memiliki constraint database, bukan validasi frontend saja.
+- Transaksi voting bersifat atomik.
+- Pemilihan antarperiode terisolasi berdasarkan `election_id`.
+- Operasi concurrent diuji.
 
-### 16.2 Backup dan pemulihan
+### 15.2 Kinerja
 
-Backup/restore belum termasuk fitur Admin versi awal sesuai keputusan produk. Ini bukan berarti risiko kehilangan data hilang. Sebelum pemilu sungguhan, organisasi perlu memutuskan apakah menerima risiko paket Free atau menyiapkan ekspor/backup dan uji pemulihan di luar fitur aplikasi.
+- Daftar partisipan mendukung pagination dan pencarian server-side agar tidak harus memuat seluruh record sekaligus.
+- Dashboard memakai query/indeks yang sesuai untuk filter periode, status, email, dan NIM.
+- Realtime hanya digunakan untuk perubahan yang diperlukan dan tidak melakukan subscription ke tabel yang tidak relevan.
+- Target kapasitas dan performa konkret ditetapkan setelah estimasi jumlah anggota dan simulasi beban; tidak diasumsikan dari kuota paket Free saja.
 
-### 16.3 Jaminan anonimitas
+### 15.3 Kegunaan
 
-Pemisahan tabel bukan anonimitas absolut. Jika perlindungan terhadap administrator database juga menjadi syarat, dibutuhkan protokol tambahan, desain ancaman yang lebih rinci, dan penilaian keamanan independen.
+- UI responsif untuk laptop dan perangkat mobile.
+- Status pemilih dijelaskan menggunakan bahasa sederhana.
+- Tombol submit suara meminta konfirmasi sebelum pemrosesan final.
+- Setelah submit sukses, UI menampilkan hasil status yang bersumber dari database.
+- Pesan error tidak mengungkap secret, query SQL, token, atau detail internal.
 
-### 16.4 Keputusan yang perlu dikunci saat desain database
+### 15.4 Ketersediaan dan Operasional
 
-1. Format resmi CSV DPT dan apakah email institusi tersedia langsung dari sumber data.
-2. Jumlah kandidat minimum per kategori untuk mengizinkan periode dibuka.
-3. Kebijakan apakah Validator dapat mengembalikan request `REJECTED` ke `PENDING`, atau hanya Admin yang boleh.
-4. Definisi resmi denominator persentase suara dan kriteria finalisasi hasil.
-5. Apakah lebih dari satu periode `OPEN` pernah diizinkan; default saat ini satu periode aktif.
-6. Masa timeout sesi panitia.
-7. Apakah foto kandidat disimpan di Supabase Storage atau sumber lain.
+- Realtime memiliki fallback refresh/refetch.
+- Kondisi Supabase Free dapat memengaruhi ketersediaan; proses aktivasi/pemeriksaan sebelum pemilu perlu dilakukan secara manual.
+- Backup dan pemulihan penuh belum menjadi fitur versi ini, tetapi harus ditinjau ulang sebelum penggunaan nyata.
 
-Keputusan ini tidak mengubah garis besar arsitektur, tetapi perlu diselesaikan sebelum migration SQL final.
+### 15.5 Maintainability
 
----
-
-## 17. Glosarium
-
-| Istilah | Arti |
-|---|---|
-| DPT | Daftar Pemilih Tetap untuk suatu periode pemilu. |
-| Election/Periode | Satu pelaksanaan pemilu dengan identitas `election_id`. |
-| Snapshot DPT | Data pemilih dan kelayakannya yang disimpan khusus untuk satu periode agar riwayat tidak berubah akibat data tahun lain. |
-| Voter Participation | Catatan apakah pemilih sudah menggunakan hak pilih, terpisah dari isi surat suara. |
-| Ballot | Record isi surat suara yang memuat pilihan Kahim dan Senator tanpa identitas langsung. |
-| RLS | Row Level Security; kebijakan database yang membatasi baris yang dapat diakses role tertentu. |
-| Realtime | Mekanisme pemberitahuan perubahan data untuk menyegarkan antarmuka tanpa refresh manual. |
-| HMAC-SHA256 | Kode autentikasi pesan berbasis hash dan kunci; bukan enkripsi reversibel dan bukan jaminan anonimitas surat suara. |
-| Cron/Heartbeat | Tugas terjadwal untuk memeriksa/menjaga aktivitas sistem; tidak mengendalikan lifecycle pemilu. |
-| LOCKED | Status periode yang menolak perubahan data normal setelah finalisasi. |
+- Konfigurasi jabatan/kandidat dinamis tidak memerlukan perubahan source code tiap tahun.
+- Perubahan skema disimpan pada migrations.
+- Aplikasi berbagi tipe/schema yang benar-benar relevan melalui package bersama bila membantu.
+- Setiap aplikasi memiliki README lokal singkat atau petunjuk pengembangan.
 
 ---
 
-## 18. Referensi Teknis
+## 16. Edge Cases
 
-Referensi berikut digunakan sebagai rujukan teknis saat penyusunan PRD. Batas paket dan dokumentasi vendor harus diperiksa lagi sebelum deployment karena dapat berubah.
-
-1. Supabase, “Sign in with Google.” https://supabase.com/docs/guides/auth/social-login/auth-google
-2. Supabase, “Row Level Security.” https://supabase.com/docs/guides/database/postgres/row-level-security
-3. Supabase, “Realtime — Postgres Changes.” https://supabase.com/features/realtime-postgres-changes
-4. Supabase, “Production Checklist.” https://supabase.com/docs/guides/deployment/going-into-prod
-5. Supabase, “Project Pausing.” https://supabase.com/docs/guides/platform/free-project-pausing
-6. Supabase, “Cron.” https://supabase.com/docs/guides/cron
-7. PostgreSQL, “Constraints.” https://www.postgresql.org/docs/current/ddl-constraints.html
-8. RFC 2104, “HMAC: Keyed-Hashing for Message Authentication.” https://www.rfc-editor.org/rfc/rfc2104
-
----
-
-## 19. Persetujuan Dokumen
-
-Dokumen ini adalah **PRD v1.0 — Draft untuk validasi desain**. Kebutuhan produk dan baseline arsitektur telah dirangkum dari keputusan yang dibahas, tetapi detail schema, fungsi database, kebijakan RLS, protokol anonimitas, dan target beban wajib ditinjau sebelum implementasi produksi.
-
-| Peran | Nama | Status |
+| ID | Kondisi | Respons yang diharapkan |
 |---|---|---|
-| Perwakilan HMIF/KPU | __________________ | Belum disetujui |
-| Penanggung jawab teknis | __________________ | Belum disetujui |
-| Reviewer keamanan | __________________ | Belum disetujui |
+| EC-01 | Email tidak diakhiri `@student.itera.ac.id` | Tolak akses Voting; tidak membuat record partisipan. |
+| EC-02 | Format NIM dalam email tidak sesuai sembilan digit | Tolak proses partisipasi dan tampilkan pesan format tidak sesuai. |
+| EC-03 | Login pada `DRAFT` | Tidak membuat record partisipan. |
+| EC-04 | Login pada `OPEN` pertama kali | Buat satu record partisipan dengan status `PENDING`. |
+| EC-05 | Login berulang pada periode sama | Gunakan record yang sama; jangan catat login timestamp atau reset status. |
+| EC-06 | Login pada `CLOSED`/`LOCKED` | Tidak ada partisipan baru atau voting; tampilan menjelaskan periode tidak menerima suara. |
+| EC-07 | Validator belum menyetujui pengguna | Status tetap `PENDING`; tidak ada status `REJECTED`. |
+| EC-08 | Validator menyetujui pengguna | Set `VALIDATED`, `validated_at`, `validated_by`. |
+| EC-09 | User sudah `VOTED` | Tidak dapat submit lagi pada periode yang sama. |
+| EC-10 | Dua submit suara bersamaan | Maksimal satu transaksi sukses. |
+| EC-11 | Koneksi hilang setelah tombol submit | Ambil status database sebelum menawarkan retry. |
+| EC-12 | Tidak ada periode `OPEN` | Tidak ada pembuatan partisipan baru. |
+| EC-13 | Dua periode mencoba `OPEN` bersamaan | Constraint/transaction mencegah lebih dari satu periode `OPEN`. |
+| EC-14 | Perubahan kandidat setelah `OPEN` | Ditolak di server/database dan Storage policy. |
+| EC-15 | Perubahan data pada `LOCKED` | Ditolak pada seluruh jalur tulis normal. |
+| EC-16 | Kandidat tidak termasuk posisi/periode | Fungsi voting menolak submission. |
+| EC-17 | Posisi wajib tidak dipilih | Fungsi voting menolak submission. |
+| EC-18 | Akun Validator dinonaktifkan | Akses operasional ditolak; koneksi aktif ditangani sesuai masa berlaku token/refetch. |
+| EC-19 | Subscription Realtime tidak menerima event | Refresh/refetch database mendapatkan keadaan terbaru. |
+| EC-20 | Admin meminta hasil saat `OPEN` | Hanya statistik partisipasi tersedia; tally per kandidat ditolak. |
+| EC-21 | Admin mencoba ekspor pilihan individual | Fitur tersebut tidak tersedia; hanya agregat yang diekspor. |
+| EC-22 | Email/akun konflik dengan constraint unik periode | Operasi ditolak aman; tidak membuat record ganda atau merge otomatis. |
+
+---
+
+## 17. Pengujian dan Kriteria Penerimaan
+
+### 17.1 Pengujian Autentikasi
+
+- Email valid dengan format sembilan digit diterima ke pemeriksaan periode.
+- Email selain domain yang disyaratkan ditolak untuk Voting.
+- Email dengan format NIM tidak valid tidak membuat record partisipan.
+- Payload browser yang mengaku memiliki email/NIM orang lain tidak digunakan sebagai sumber identitas.
+- Akun Admin/Validator tanpa allowlist aktif ditolak pada aplikasi staf.
+
+### 17.2 Pengujian Periode
+
+- `DRAFT` tidak membuat partisipan.
+- `OPEN` membuat/menggunakan satu record per akun/periode.
+- Maksimal satu periode `OPEN`.
+- `CLOSED` menolak record partisipan baru dan seluruh suara baru.
+- `LOCKED` menolak mutasi normal pada tabel terkait.
+- Periode baru tidak membaca status validasi/voting periode sebelumnya.
+
+### 17.3 Pengujian Validasi
+
+- Partisipan awalnya `PENDING`.
+- Hanya Validator aktif dapat menyetujui.
+- Persetujuan menyimpan `validated_at` dan `validated_by`.
+- Tidak ada status `REJECTED`.
+- Login ulang tidak mereset validasi.
+- Validasi tidak dapat dilakukan ketika periode bukan `OPEN`.
+
+### 17.4 Pengujian Voting
+
+- Peserta `PENDING` ditolak oleh fungsi voting.
+- Peserta `VALIDATED` dapat memilih tepat satu kandidat pada setiap posisi aktif.
+- Posisi wajib yang tidak dipilih membuat fungsi menolak seluruh transaksi.
+- Pilihan ke kandidat dari posisi/periode salah ditolak.
+- Direct insert dari client ke tabel ballot ditolak.
+- Dua request parallel menghasilkan maksimal satu ballot yang sah.
+- `voted_at` dan semua pilihan tersimpan bersama secara atomik.
+- Kegagalan satu insert membatalkan seluruh transaksi.
+- Login ulang setelah memilih tetap menghasilkan status `VOTED`.
+- Tidak ada NIM/email/auth user/participant ID pada ballot dan selections.
+
+### 17.5 Pengujian Admin/Storage
+
+- Perubahan posisi/kandidat/foto berhasil pada `DRAFT`.
+- Perubahan posisi/kandidat/foto ditolak setelah `OPEN`.
+- Pembukaan kedua periode ditolak jika periode lain masih `OPEN`.
+- Rekap per kandidat ditolak ketika `OPEN`.
+- Rekap agregat tersedia setelah `CLOSED`.
+- CSV hasil tidak mengandung identitas pemilih/ballot individual.
+- Periode terkunci dapat dibaca dan diekspor oleh Admin sesuai izin, tetapi tidak dimutasi melalui operasi normal.
+
+### 17.6 Pengujian Realtime
+
+- Record partisipan baru terlihat pada dashboard Validator.
+- Persetujuan Validator memperbarui status tanpa perlu reload normal.
+- Setelah koneksi putus-pulih, refetch menampilkan status yang benar.
+- Pengguna non-Validator tidak dapat menerima daftar partisipan melalui subscription.
+- Event tidak mengungkap pilihan kandidat.
+
+### 17.7 Gate Rilis
+
+Sistem tidak dinyatakan siap untuk pemilu nyata sebelum semua pengujian kritis autentikasi, otorisasi, double voting, penguncian, dan pemisahan surat suara lulus. Keberhasilan UI saja tidak cukup.
+
+---
+
+## 18. Tahapan Implementasi
+
+### Tahap 0 — Kunci Persyaratan
+
+Keluaran: PRD disepakati; istilah status, lifecycle, aturan posisi, dan akses terdokumentasi.
+
+### Tahap 1 — Setup Monorepo
+
+Keluaran: repository `sora-kmk`, tiga aplikasi dasar, workspace pnpm, lint/typecheck/build awal, `.env.example` aman.
+
+### Tahap 2 — Supabase Auth dan Bootstrap Role
+
+Keluaran: Google OAuth berjalan, aturan domain/email/NIM ditetapkan di server, bootstrap Admin/Main aman, allowlist Validator.
+
+### Tahap 3 — Database dan Migration
+
+Keluaran: tabel `elections`, `staff_access`, `election_participants`, `election_positions`, `candidates`, `ballots`, `ballot_selections`, `audit_logs`; constraints, indeks dan relasi tervalidasi.
+
+### Tahap 4 — RLS, Fungsi Database dan Penguncian
+
+Keluaran: kebijakan akses teruji, fungsi partisipasi/validasi/voting/lifecycle/rekap, constraint satu periode `OPEN`, penguncian yang tidak bergantung pada UI.
+
+### Tahap 5 — Web Admin/Main
+
+Keluaran: membuat periode, mengelola jabatan dan kandidat, upload foto, daftar email Validator, tombol lifecycle manual, statistik partisipasi.
+
+### Tahap 6 — Web Voting
+
+Keluaran: login, ekstraksi NIM, pembuatan/upsert partisipan ketika `OPEN`, tampilan status, surat suara dinamis, konfirmasi, halaman `VOTED`.
+
+### Tahap 7 — Web Validating
+
+Keluaran: login allowlist, daftar partisipan, pencarian/filter, aksi verifikasi, timestamp/verifikator, Realtime dan refetch.
+
+### Tahap 8 — Rekap dan CSV
+
+Keluaran: agregasi hasil setelah `CLOSED`, laporan CSV terpisah, kontrol izin dan audit ekspor.
+
+### Tahap 9 — Pengujian Integrasi/Keamanan
+
+Keluaran: test semua edge cases, request paralel, RLS allow/deny, kebocoran data, perubahan periode, dan Storage.
+
+### Tahap 10 — Staging dan Simulasi
+
+Keluaran: ketiga aplikasi dideploy ke staging, OAuth/URL diuji, simulasi satu pemilu dari `DRAFT` sampai `LOCKED`, termasuk membuat periode berikutnya.
+
+### Tahap 11 — Heartbeat Opsional dan Kesiapan Operasional
+
+Keluaran: heartbeat best-effort diuji jika tetap memakai Supabase Free; checklist aktivasi dan pemeriksaan layanan sebelum pemilu. Backup/restore lengkap masih di luar cakupan pengembangan awal, tetapi harus ditinjau sebelum pemilu nyata.
+
+Urutan ini dapat memiliki pekerjaan paralel setelah skema dan kontrak keamanan selesai, tetapi UI tidak boleh mendahului penetapan aturan database inti.
+
+---
+
+## 19. Risiko dan Hal yang Ditunda
+
+### 19.1 Risiko yang Diketahui
+
+1. **Tanpa DPT:** sistem tidak mempunyai daftar lengkap seluruh anggota sebagai denominator. Admin hanya bisa menghitung akun yang login/tercatat, validasi, dan suara; tidak boleh menyebut rasio itu sebagai turnout seluruh anggota KMK tanpa denominator yang benar.
+2. **Kelayakan ditentukan Validator:** sistem mencatat keputusan, tetapi tidak dapat membuktikan secara otomatis apakah orang tersebut anggota KMK. SOP organisasi menentukan pemeriksaan yang dilakukan.
+3. **Privasi surat suara:** tidak ada foreign key langsung antara partisipan dan ballot, tetapi administrator berprivilege dapat memiliki akses infrastruktur yang lebih luas. Risiko korelasi waktu/log masih perlu evaluasi.
+4. **Supabase Free:** proyek dapat dijeda karena ketidakaktifan atau dibatasi kuota. Heartbeat hanya best-effort, bukan jaminan uptime.
+5. **Tidak ada backup produk:** backup/restore belum diimplementasikan pada dashboard. Prosedur backup eksternal perlu diputuskan sebelum pemilu nyata.
+6. **Metadata Auth:** Supabase Auth dapat menyimpan metadata penyedia OAuth. Nama diperbolehkan, dan aplikasi tidak menampilkan timestamp login. Kebijakan data harus menyebut perbedaan antara tabel aplikasi dan metadata internal Auth.
+
+### 19.2 Hal yang Sengaja Ditunda
+
+- Detail lengkap format kolom setiap ekspor CSV; kebutuhan awal hanya memisahkan agregat hasil dan data administratif.
+- Backup/restore terintegrasi.
+- Hardening anonimitas tingkat lanjut terhadap administrator database berprivilege.
+- Monitoring eksternal yang lebih lengkap daripada heartbeat best-effort.
+- Desain UI visual final dan branding detail.
+- Integrasi daftar keanggotaan KMK; tidak termasuk karena keputusan kelayakan diserahkan kepada Validator.
+
+---
+
+## 20. Glosarium
+
+| Istilah | Pengertian |
+|---|---|
+| SORA KMK | Nama produk sistem e-voting KMK ITERA. |
+| `election_id` | Identitas unik satu periode pemilu. |
+| DPT | Daftar Pemilih Tetap; tidak digunakan pada versi PRD ini. |
+| Partisipan | Pengguna yang telah memiliki satu record pada periode aktif. |
+| `PENDING` | Partisipan belum disetujui Validator. |
+| `VALIDATED` | Partisipan disetujui Validator dan belum menggunakan hak pilih. |
+| `VOTED` | Status tampilan yang diturunkan ketika `voted_at` sudah terisi. |
+| `voted_at` | Waktu suara sukses dicatat pada record partisipasi. |
+| Ballot | Wadah anonim surat suara pada database. |
+| RLS | Row Level Security, pembatasan akses data di PostgreSQL. |
+| Supabase Auth | Layanan autentikasi yang digunakan sistem. |
+| Supabase Realtime | Layanan untuk memberitahukan perubahan database ke client yang berwenang. |
+| Heartbeat | Aktivitas ringan berkala untuk mengurangi risiko proyek Free dianggap tidak aktif. |
+| Admin/Main | Satu role pengelola pemilu; tidak dipisah dengan Super Admin. |
+
+---
+
+## 21. Referensi Teknis
+
+Dokumentasi ini mencatat referensi untuk pelaksanaan teknis. Detail konfigurasi harus diperiksa kembali pada saat implementasi karena layanan dan SDK dapat berubah.
+
+1. Supabase — Sign in with Google: https://supabase.com/docs/guides/auth/social-login/auth-google
+2. Supabase — Before User Created Hook: https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook
+3. Supabase — Row Level Security: https://supabase.com/docs/guides/database/postgres/row-level-security
+4. Supabase — Database Functions: https://supabase.com/docs/guides/database/functions
+5. Supabase — Subscribing to Database Changes: https://supabase.com/docs/guides/realtime/subscribing-to-database-changes
+6. Supabase — Realtime Authorization: https://supabase.com/docs/guides/realtime/authorization
+7. Supabase — Storage Access Control: https://supabase.com/docs/guides/storage/security/access-control
+8. PostgreSQL — Constraints: https://www.postgresql.org/docs/current/ddl-constraints.html
+9. PostgreSQL — Transactions: https://www.postgresql.org/docs/current/tutorial-transactions.html
+
+---
+
+## 22. Riwayat Perubahan
+
+### v1.2 — 12 Oktober 2026
+
+- Menetapkan nama produk kerja **SORA KMK**.
+- Memastikan hanya ada tiga aplikasi: Voting, Validating, dan Admin/Main; aplikasi Attending tidak digunakan.
+- Menggunakan Supabase Auth sebagai autentikasi utama; tidak memakai NextAuth.js.
+- Memastikan tidak ada DPT atau impor DPT.
+- Email terverifikasi berakhiran tepat `@student.itera.ac.id` menjadi syarat awal untuk Voting; NIM diekstrak dari sembilan digit setelah titik terakhir sebelum `@`.
+- Email menjadi identitas bisnis utama; `auth_user_id` menjadi penghubung identitas autentikasi; nama tampilan boleh disimpan.
+- Menghapus pencatatan timestamp login pada tabel aplikasi.
+- Mengubah dashboard Validating menjadi daftar partisipan persisten, bukan antrean, dengan filter dan pencarian.
+- Menghapus status `REJECTED`; status tampilan hanya `PENDING`, `VALIDATED`, dan `VOTED`. `VOTED` diturunkan dari `voted_at`.
+- Menegaskan semua data independen per `election_id` dan tidak ada pengaruh riwayat pemilihan periode sebelumnya.
+- Membuat konfigurasi jabatan dan kandidat dinamis; semua posisi wajib dipilih tepat satu kandidat.
+- Menetapkan lifecycle manual `DRAFT → OPEN → CLOSED → LOCKED`, maksimal satu periode `OPEN`, dan tidak ada reopen melalui UI normal untuk `CLOSED`/`LOCKED`.
+- Menetapkan fungsi database voting sebagai satu-satunya jalur penulisan ballot/selection dan transaksi atomik untuk mencegah suara ganda.
+- Menetapkan Admin/Main dapat menambahkan atau menonaktifkan email Validator; Admin/Main pertama di-bootstrap melalui jalur terkontrol.
+- Menetapkan Admin hanya melihat statistik partisipasi saat `OPEN`; rekap agregat baru tersedia setelah `CLOSED`.
+- Menyediakan ekspor CSV pada tingkat konsep dengan keluaran hasil agregat terpisah dari data administratif.
+- Menegaskan keterbatasan anonimitas terhadap administrator berprivilege dan risiko operasional Supabase Free.
+
+---
+
+## 23. Status Persetujuan Dokumen
+
+Dokumen ini merupakan baseline kebutuhan produk untuk memulai desain database, migration SQL, RLS, fungsi database, dan implementasi tiga aplikasi. Nama kolom dan tipe SQL final dapat dirapikan saat desain database, tetapi tidak boleh bertentangan dengan keputusan produk yang dinyatakan di dokumen ini tanpa revisi PRD yang disengaja.
+
+Sebelum sistem digunakan pada pemilu yang sebenarnya, organisasi perlu meninjau kecukupan keamanan, kerahasiaan suara, kesiapan operasional, dan prosedur pemulihan data. Keberhasilan implementasi fungsional tidak dengan sendirinya membuktikan sistem aman untuk pemilu berkonsekuensi tinggi.
