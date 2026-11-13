@@ -28,15 +28,16 @@ Seed mock hanya untuk demonstrasi UI dan tidak merepresentasikan data produksi. 
 |---|---|
 | `pnpm typecheck` | Lulus |
 | `pnpm lint` | Lulus |
-| `pnpm build` | Kompilasi, TypeScript, prerender, dan seluruh route lulus; proses dihentikan Next.js karena advisory keamanan pada `next@16.4.0` |
+| `pnpm build` | Lulus setelah upgrade ke `next@16.4.6`; seluruh route berhasil diproses |
 
-Build melaporkan bahwa `next@16.4.0` terkena vulnerability dan merekomendasikan:
+Versi awal `next@16.4.0` terkena vulnerability. Next.js kemudian di-upgrade ke `16.4.6` dengan konfigurasi `experimental.agentUpgrade: "security"`.
 
 ```sh
-next upgrade --agent=security --internal-nudge-id=f2c7d9c7-d691-4138-a43b-ccc3c1273ab4
+pnpm exec next --version
+# Next.js v16.4.6
 ```
 
-Upgrade belum dijalankan agar dependency tidak berubah tanpa persetujuan.
+Dev server juga diverifikasi pada `http://localhost:3030`; route `/login` merespons HTTP `200`.
 
 ## Keputusan implementasi
 
