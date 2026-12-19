@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 import { LogOut } from "lucide-react";
 import { ElectionBadge } from "./ui";
-import { DemoPanel } from "./demo-panel";
 import type { ElectionStatus } from "@/lib/voting/types";
 
 export function Logo({ inverted = false }: { inverted?: boolean }) {
@@ -65,7 +64,6 @@ export function AppShell({
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-6">{children}</main>
       <Footer />
       {bottomBar}
-      <DemoPanel />
     </div>
   );
 }

@@ -9,13 +9,13 @@ import { useVoter } from "@/lib/voting/use-voter";
 import type { Election, Participant } from "@/lib/voting/types";
 
 export default function BerandaPage() {
-  const { data, error, reload, logout } = useVoter();
+  const { data, error, reloading, reload, logout } = useVoter();
 
   if (error) {
     return (
       <AppShell>
-        <Banner tone="error">Gagal memuat data. Periksa koneksimu lalu coba lagi.</Banner>
-        <Button variant="secondary" onClick={reload}>
+        <Banner tone="error">{error}</Banner>
+        <Button variant="secondary" onClick={reload} loading={reloading}>
           Coba lagi
         </Button>
       </AppShell>
@@ -32,25 +32,25 @@ export default function BerandaPage() {
   const { session, election, participant } = data;
 
   return (
-    <AppShell status={election.status} onSignOut={logout}>
+    <AppShell status={election?.status} onSignOut={logout}>
       <PageIntro eyebrow={formatToday()} title={`Selamat datang, ${firstName(session.name)}.`}>
         {subtitle(election, participant)}
       </PageIntro>
 
-      {election.status !== "OPEN" || !participant ? (
-        <ElectionClosedCard election={election} />
+      {!election || election.status !== "OPEN" || !participant ? (
+        <ElectionClosedCard election={election} participant={participant} onSignOut={logout} />
       ) : (
         <>
           <VoterCard participant={participant} />
-          <NextStep participant={participant} onSignOut={logout} />
+          <NextStep participant={participant} reloading={reloading} onReload={reload} onSignOut={logout} />
         </>
       )}
     </AppShell>
   );
 }
 
-function subtitle(election: Election, participant: Participant | null) {
-  if (election.status !== "OPEN" || !participant) return undefined;
+function subtitle(election: Election | null, participant: Participant | null) {
+  if (!election || election.status !== "OPEN" || !participant) return undefined;
   return {
     PENDING: "Satu langkah lagi sebelum memilih.",
     VALIDATED: "Kamu siap memilih.",
@@ -58,19 +58,44 @@ function subtitle(election: Election, participant: Participant | null) {
   }[participant.status];
 }
 
-function ElectionClosedCard({ election }: { election: Election }) {
-  const draft = election.status === "DRAFT";
-  const Icon = draft ? Clock3 : LockKeyhole;
+function ElectionClosedCard({
+  election,
+  participant,
+  onSignOut,
+}: {
+  election: Election | null;
+  participant: Participant | null;
+  onSignOut: () => void;
+}) {
+  const notOpened = !election || election.status === "DRAFT";
+  const Icon = notOpened ? Clock3 : LockKeyhole;
+  const votedInClosedPeriod = !notOpened && participant?.status === "VOTED";
+
   return (
     <Card className="flex flex-col gap-4">
-      <CardTitle aside={<ElectionBadge status={election.status} />}>{election.name}</CardTitle>
+      <CardTitle aside={election ? <ElectionBadge status={election.status} /> : <ElectionBadge status="DRAFT" />}>
+        {election ? election.name : "Pemilu KMK"}
+      </CardTitle>
       <Icon className="size-6 text-brand" strokeWidth={1.5} aria-hidden />
       <div className="flex flex-col gap-2">
-        <p className="font-serif text-base">{draft ? "Pemilu belum dibuka." : "Pemungutan suara telah ditutup."}</p>
+        <p className="font-serif text-base">{notOpened ? "Pemilu belum dibuka." : "Pemungutan suara telah ditutup."}</p>
         <p className="text-sm leading-relaxed text-ink-2">
-          {draft ? "Tunggu pengumuman dari panitia." : "Hasil diumumkan panitia setelah rekapitulasi."}
+          {notOpened
+            ? "Belum ada periode pemilihan yang sedang berlangsung. Tunggu pengumuman dari panitia."
+            : votedInClosedPeriod
+              ? "Terima kasih, suaramu sudah tercatat pada periode ini. Hasil diumumkan panitia setelah rekapitulasi."
+              : "Hasil diumumkan panitia setelah rekapitulasi."}
         </p>
       </div>
+      {votedInClosedPeriod && participant?.votedAt && (
+        <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+          <p className="text-xs text-ink-2">Tercatat {formatDateTime(participant.votedAt)}</p>
+          <VoterBadge status="VOTED" />
+        </div>
+      )}
+      <Button variant="secondary" onClick={onSignOut}>
+        Keluar
+      </Button>
     </Card>
   );
 }
@@ -108,7 +133,17 @@ function Row({ label, value, aside }: { label: string; value: string; aside?: Re
   );
 }
 
-function NextStep({ participant, onSignOut }: { participant: Participant; onSignOut: () => void }) {
+function NextStep({
+  participant,
+  reloading,
+  onReload,
+  onSignOut,
+}: {
+  participant: Participant;
+  reloading: boolean;
+  onReload: () => void;
+  onSignOut: () => void;
+}) {
   const content: Record<Participant["status"], [LucideIcon, string, string]> = {
     PENDING: [UserCheck, "Temui Validator.", "Tunjukkan KTM di meja Validator."],
     VALIDATED: [CircleCheck, "Saatnya memilih.", "Pilih satu kandidat per jabatan. Suara hanya bisa dikirim sekali."],
@@ -133,7 +168,7 @@ function NextStep({ participant, onSignOut }: { participant: Participant; onSign
         </Link>
       )}
       {participant.status === "PENDING" && (
-        <Button variant="secondary" onClick={() => window.location.reload()}>
+        <Button variant="secondary" onClick={onReload} loading={reloading}>
           Muat ulang status
         </Button>
       )}

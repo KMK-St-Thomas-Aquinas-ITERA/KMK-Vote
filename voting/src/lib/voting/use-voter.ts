@@ -2,43 +2,50 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getElection, getParticipant, getSession, signOut } from "./api";
-import type { Election, Participant, Session } from "./types";
+import { getVoterContext, signOut, VotingError } from "./api";
+import type { VoterContext } from "./types";
 
-type VoterState = {
-  session: Session;
-  election: Election;
-  participant: Participant | null;
-};
-
-type Result = { data: VoterState } | { redirect: true } | { error: true };
+type Result =
+  | { data: VoterContext }
+  | { redirect: string }
+  | { error: string };
 
 async function fetchVoter(): Promise<Result> {
   try {
-    const session = await getSession();
-    if (!session) return { redirect: true };
-    const [election, participant] = await Promise.all([getElection(), getParticipant()]);
-    return { data: { session, election, participant } };
-  } catch {
-    return { error: true };
+    const context = await getVoterContext();
+    if (!context) return { redirect: "/masuk" };
+    return { data: context };
+  } catch (e) {
+    if (e instanceof VotingError) {
+      if (e.code === "INVALID_EMAIL") {
+        return { redirect: "/masuk?error=invalid_email" };
+      }
+      if (e.code === "AUTH") {
+        return { redirect: "/masuk" };
+      }
+      return { error: e.message };
+    }
+    return { error: "Gagal memuat data. Periksa koneksimu lalu coba lagi." };
   }
 }
 
-/** Memuat sesi, periode, dan partisipan; mengarahkan ke /masuk bila belum login. */
+/** Memuat sesi, periode, dan partisipan dari Supabase; mengarahkan ke /masuk bila belum login. */
 export function useVoter() {
   const router = useRouter();
-  const [data, setData] = useState<VoterState | null>(null);
-  const [error, setError] = useState(false);
+  const [data, setData] = useState<VoterContext | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     fetchVoter().then((result) => {
       if (!active) return;
-      if ("redirect" in result) router.replace("/masuk");
-      else if ("error" in result) setError(true);
+      setReloading(false);
+      if ("redirect" in result) router.replace(result.redirect);
+      else if ("error" in result) setError(result.error);
       else {
-        setError(false);
+        setError(null);
         setData(result.data);
       }
     });
@@ -47,12 +54,15 @@ export function useVoter() {
     };
   }, [router, attempt]);
 
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const reload = useCallback(() => {
+    setReloading(true);
+    setAttempt((n) => n + 1);
+  }, []);
 
   const logout = useCallback(async () => {
     await signOut();
     router.replace("/masuk");
   }, [router]);
 
-  return { data, error, reload, logout };
+  return { data, error, reloading, reload, logout };
 }

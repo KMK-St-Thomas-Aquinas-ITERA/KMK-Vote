@@ -6,16 +6,19 @@ export type VoterStatus = "PENDING" | "VALIDATED" | "VOTED";
 export type Election = {
   id: string;
   name: string;
+  periodKey: string;
   status: ElectionStatus;
-  openedAt: string | null;
 };
 
 export type Session = {
+  id: string;
   email: string;
   name: string;
 };
 
 export type Participant = {
+  id: string;
+  electionId: string;
   name: string;
   email: string;
   nim: string;
@@ -28,10 +31,11 @@ export type Candidate = {
   id: string;
   number: number | null;
   name: string;
-  tagline: string;
+  profile: string | null;
   photoUrl: string | null;
-  vision: string;
+  vision: string | null;
   missions: string[];
+  workProgram: string | null;
 };
 
 export type Position = {
@@ -43,3 +47,9 @@ export type Position = {
 
 /** positionId -> candidateId */
 export type Selections = Record<string, string>;
+
+export type VoterContext = {
+  session: Session;
+  election: Election | null;
+  participant: Participant | null;
+};

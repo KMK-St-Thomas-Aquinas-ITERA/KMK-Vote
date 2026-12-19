@@ -11,14 +11,15 @@ import { useVoter } from "@/lib/voting/use-voter";
 export default function SelesaiPage() {
   const router = useRouter();
   const { data, logout } = useVoter();
-  const participant = data?.participant;
+  const election = data?.election ?? null;
+  const participant = data?.participant ?? null;
 
-  // Status selalu dari "database", bukan state browser (VOT-FR-09).
+  // Status selalu berasal dari database, bukan state browser (VOT-FR-09).
   useEffect(() => {
     if (data && participant?.status !== "VOTED") router.replace("/");
   }, [data, participant, router]);
 
-  if (!data || participant?.status !== "VOTED") {
+  if (!data || !election || participant?.status !== "VOTED") {
     return (
       <AppShell>
         <Spinner />
@@ -27,9 +28,9 @@ export default function SelesaiPage() {
   }
 
   return (
-    <AppShell status={data.election.status} onSignOut={logout}>
+    <AppShell status={election.status} onSignOut={logout}>
       <PageIntro eyebrow={formatToday()} title={`Terima kasih, ${firstName(data.session.name)}.`}>
-        Suaramu sudah tercatat untuk {data.election.name}.
+        Suaramu sudah tercatat untuk {election.name}.
       </PageIntro>
 
       <Card className="flex flex-col gap-3">

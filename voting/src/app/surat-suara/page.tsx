@@ -6,13 +6,13 @@ import { CircleCheck, Info, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { CandidateCard } from "@/components/candidate-card";
 import { Banner, Button, Card, CardTitle, PageIntro, Spinner } from "@/components/ui";
-import { getBallot, getParticipant, submitBallot, VotingError } from "@/lib/voting/api";
+import { getBallot, getVoterStatus, submitBallot, VotingError } from "@/lib/voting/api";
 import { useVoter } from "@/lib/voting/use-voter";
 import type { Position, Selections } from "@/lib/voting/types";
 
 export default function SuratSuaraPage() {
   const router = useRouter();
-  const { data, logout } = useVoter();
+  const { data, error, reload, logout } = useVoter();
   const [positions, setPositions] = useState<Position[] | null>(null);
   const [selections, setSelections] = useState<Selections>({});
   const [showMissing, setShowMissing] = useState(false);
@@ -22,19 +22,52 @@ export default function SuratSuaraPage() {
   const [checking, setChecking] = useState(false);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
-  // Gate bilik suara: hanya VALIDATED, belum memilih, periode OPEN.
+  const election = data?.election ?? null;
+  const participant = data?.participant ?? null;
+
+  // Gate bilik suara: hanya periode OPEN, partisipan VALIDATED, dan belum memilih.
   useEffect(() => {
     if (!data) return;
-    if (data.participant?.status !== "VALIDATED") {
-      router.replace(data.participant?.status === "VOTED" ? "/selesai" : "/");
+    if (!election || election.status !== "OPEN") {
+      router.replace("/");
       return;
     }
-    getBallot()
-      .then(setPositions)
-      .catch(() => router.replace("/"));
-  }, [data, router]);
+    if (participant?.status !== "VALIDATED") {
+      router.replace(participant?.status === "VOTED" ? "/selesai" : "/");
+      return;
+    }
 
-  if (!data || !positions) {
+    let active = true;
+    getBallot(election.id)
+      .then((loaded) => {
+        if (!active) return;
+        if (loaded.length === 0) {
+          router.replace("/");
+          return;
+        }
+        setPositions(loaded);
+      })
+      .catch(() => {
+        if (active) router.replace("/");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [data, election, participant, router]);
+
+  if (error) {
+    return (
+      <AppShell>
+        <Banner tone="error">{error}</Banner>
+        <Button variant="secondary" onClick={reload}>
+          Coba lagi
+        </Button>
+      </AppShell>
+    );
+  }
+
+  if (!data || !election || !positions) {
     return (
       <AppShell>
         <Spinner label="Membuka surat suara…" />
@@ -55,36 +88,53 @@ export default function SuratSuaraPage() {
   }
 
   async function submit() {
+    if (!election) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await submitBallot(selections);
+      await submitBallot(election.id, selections);
       router.replace("/selesai");
     } catch (e) {
       setConfirming(false);
       setSubmitting(false);
-      if (e instanceof VotingError && e.code !== "NETWORK") {
-        if (e.code === "ALREADY_VOTED") router.replace("/selesai");
-        else setSubmitError(e.message);
+      if (e instanceof VotingError) {
+        if (e.code === "ALREADY_VOTED") {
+          router.replace("/selesai");
+          return;
+        }
+        if (e.code === "AUTH") {
+          router.replace("/masuk");
+          return;
+        }
+        if (e.code === "NETWORK") {
+          setSubmitError("network");
+          return;
+        }
+        setSubmitError(e.message);
       } else {
         setSubmitError("network");
       }
     }
   }
 
-  // VOT-FR-09: setelah timeout, periksa status dulu sebelum mengizinkan kirim ulang.
+  // VOT-FR-09: setelah timeout, periksa status read-only di database sebelum mengizinkan kirim ulang.
   async function checkStatus() {
     setChecking(true);
-    const participant = await getParticipant().catch(() => null);
+    const result = await getVoterStatus(election?.id).catch(() => null);
     setChecking(false);
-    if (participant?.status === "VOTED") router.replace("/selesai");
-    else setSubmitError(null);
+    if (result?.participant?.status === "VOTED") {
+      router.replace("/selesai");
+    } else if (result?.election && result.election.status !== "OPEN") {
+      router.replace("/");
+    } else {
+      setSubmitError(null);
+    }
   }
 
   if (submitError === "network") {
     return (
-      <AppShell status={data.election.status} onSignOut={logout}>
-        <PageIntro eyebrow={data.election.name.toUpperCase()} title="Koneksi terputus.">
+      <AppShell status={election.status} onSignOut={logout}>
+        <PageIntro eyebrow={election.name.toUpperCase()} title="Koneksi terputus.">
           Belum pasti suaramu tersimpan.
         </PageIntro>
         <Card className="flex flex-col gap-4">
@@ -109,7 +159,7 @@ export default function SuratSuaraPage() {
 
   return (
     <AppShell
-      status={data.election.status}
+      status={election.status}
       onSignOut={logout}
       bottomBar={
         <div className="sticky bottom-0 z-10 border-t border-line bg-surface">
@@ -125,7 +175,7 @@ export default function SuratSuaraPage() {
         </div>
       }
     >
-      <PageIntro eyebrow={`${data.election.name.toUpperCase()} · ${positions.length} JABATAN`} title="Surat suara">
+      <PageIntro eyebrow={`${election.name.toUpperCase()} · ${positions.length} JABATAN`} title="Surat suara">
         Pilih tepat satu kandidat untuk setiap jabatan.
       </PageIntro>
 

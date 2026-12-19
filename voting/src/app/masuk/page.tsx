@@ -1,34 +1,52 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { LogIn, ShieldCheck, Sprout } from "lucide-react";
 import { Banner, Button } from "@/components/ui";
 import { Footer } from "@/components/app-shell";
-import { DemoPanel } from "@/components/demo-panel";
-import { getSession, readDemoState, signInWithGoogle } from "@/lib/voting/api";
+import { getSession, signInWithGoogle } from "@/lib/voting/api";
+import { INVALID_EMAIL_MESSAGE } from "@/lib/voting/identity";
 
-export default function MasukPage() {
+function MasukContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [attemptedEmail, setAttemptedEmail] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const errorParam = searchParams.get("error");
+  const attemptedEmail = searchParams.get("email");
+
+  const queryError =
+    errorParam === "invalid_email"
+      ? INVALID_EMAIL_MESSAGE
+      : errorParam === "oauth_failed"
+        ? "Gagal masuk dengan Google. Silakan coba lagi."
+        : null;
+
+  const error = actionError ?? queryError;
 
   useEffect(() => {
-    getSession().then((s) => s && router.replace("/"));
-  }, [router]);
+    let active = true;
+    // Jika baru dialihkan karena error, biarkan user membaca pesan dan tidak auto-redirect.
+    if (errorParam) return;
+    getSession().then((s) => {
+      if (active && s) router.replace("/");
+    });
+    return () => {
+      active = false;
+    };
+  }, [router, errorParam]);
 
   async function login() {
     setLoading(true);
-    setError(null);
+    setActionError(null);
     const result = await signInWithGoogle();
-    if (result.ok) {
-      router.replace("/");
-      return;
+    if (!result.ok) {
+      setActionError(result.message);
+      setLoading(false);
     }
-    setAttemptedEmail(readDemoState().loginEmail);
-    setError(result.message);
-    setLoading(false);
+    // Jika ok, browser sedang diarahkan oleh Supabase ke Google OAuth.
   }
 
   return (
@@ -63,7 +81,7 @@ export default function MasukPage() {
             {!loading && <LogIn className="size-[18px] text-brand" aria-hidden />}
             Masuk dengan Google ITERA
           </Button>
-          {attemptedEmail && error ? (
+          {attemptedEmail && errorParam === "invalid_email" ? (
             <p className="text-xs text-danger">Kamu mencoba masuk dengan {attemptedEmail}.</p>
           ) : (
             <p className="text-xs text-ink-2">Hanya email @student.itera.ac.id yang dapat masuk.</p>
@@ -76,7 +94,20 @@ export default function MasukPage() {
         </div>
       </main>
       <Footer />
-      <DemoPanel />
     </div>
+  );
+}
+
+export default function MasukPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh items-center justify-center bg-canvas text-sm text-ink-2">
+          Memuat…
+        </div>
+      }
+    >
+      <MasukContent />
+    </Suspense>
   );
 }
