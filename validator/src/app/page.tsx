@@ -1,69 +1,78 @@
-import Image from "next/image";
-
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="flex min-h-dvh flex-col border-4 border-[#292929] bg-[#f2f2f2] font-sans text-[#303030]">
+      <header>
+        <div className="border-b border-[#d1d1d1] bg-[#e8e8e8] px-[14px] py-[12px]">
+          <h1 className="text-[15px] font-semibold leading-5">
+            01 / Login panitia
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mt-1 text-[10px] leading-4 text-[#737373]">
+            Area log dan akses tunggal di tengah. Hanya akun Google petugas yang
+            diizinkan, tanpa pendaftaran publik.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        <nav
+          aria-label="Identitas aplikasi"
+          className="flex h-[54px] items-center border-b border-[#d4d4d4] bg-[#f7f7f7] px-5 text-[12px] font-semibold"
+        >
+          SORA KMK / TPS KMK ITERA
+        </nav>
+      </header>
+
+      <main className="flex flex-1 items-center justify-center px-4 py-8">
+        <section
+          aria-labelledby="login-title"
+          className="w-full max-w-[328px] border border-[#d5d5d5] bg-white px-[26px] py-[26px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+        >
+          <div
+            role="img"
+            aria-label="Area logo KMK / SORA"
+            className="flex h-[60px] w-[74px] flex-col items-center justify-center border border-[#d0d0d0] bg-[#ededed] text-center text-[8px] leading-[11px] text-[#777]"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <span>LOGO KMK / SORA</span>
+            <span className="text-[7px]">Area logo</span>
+          </div>
+
+          <h2
+            id="login-title"
+            className="mt-[18px] text-[20px] font-semibold leading-6"
           >
-            Documentation
-          </a>
-        </div>
+            Web Validating
+          </h2>
+          <p className="mt-1 text-[12px] leading-4">Masuk sebagai Validator</p>
+          <p className="mt-2 text-[11px] leading-[1.4] text-[#777]">
+            Gunakan akun Google petugas terdaftar untuk memeriksa identitas
+            partisipan di TPS KMK ITERA.
+          </p>
+
+          <button
+            type="button"
+            aria-label="Masuk dengan Google (integrasi belum tersedia)"
+            className="mt-4 flex h-[28px] w-full items-center justify-center rounded-[2px] bg-[#202020] px-3 text-[10px] font-medium text-white transition-colors hover:bg-[#383838] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
+          >
+            Masuk dengan Google
+          </button>
+
+          <p className="mt-[14px] text-[9px] leading-[1.45] text-[#858585]">
+            Akses hanya untuk Validator aktif dengan email yang diizinkan
+            panitia. Autentikasi Google melalui Supabase Auth.
+          </p>
+
+          <div className="mt-[15px] border-t border-[#e5e5e5] pt-[11px]">
+            <h3 className="text-[10px] font-semibold leading-4">
+              Tidak dapat masuk?
+            </h3>
+            <p className="mt-1 text-[9px] leading-[1.45] text-[#555]">
+              Pastikan akun sesuai penugasan. Hubungi panitia untuk memeriksa
+              izin akses.
+            </p>
+          </div>
+        </section>
       </main>
+
+      <footer className="px-5 pb-[10px] pt-1 text-[9px] leading-4 text-[#555]">
+        Khusus validasi partisipan · Bukan halaman pemungutan suara
+      </footer>
     </div>
   );
 }
