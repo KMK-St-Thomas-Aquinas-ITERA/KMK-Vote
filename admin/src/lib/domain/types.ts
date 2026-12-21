@@ -1,7 +1,20 @@
 export type ElectionStatus = "DRAFT" | "OPEN" | "CLOSED" | "LOCKED";
 export type ValidationStatus = "PENDING" | "VALIDATED";
+export type AuditCategory = "lifecycle" | "config" | "staff" | "export";
 
-// TODO(confirm-with-backend): align these temporary domain types with the final schema.
+export type ActionState = {
+  error?: string;
+};
+
+export type TransitionResult = { ok: true } | { ok: false; error: string };
+
+export type ReadinessCheck = {
+  id: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+};
+
 export type Candidate = {
   id: string;
   positionId: string;
@@ -31,6 +44,12 @@ export type Election = {
   status: ElectionStatus;
   positions: Position[];
   createdAt: string;
+  openedAt?: string;
+  openedBy?: string;
+  closedAt?: string;
+  closedBy?: string;
+  lockedAt?: string;
+  lockedBy?: string;
 };
 
 export type StaffMember = {
@@ -51,11 +70,16 @@ export type PositionResult = {
   positionId: string;
   positionName: string;
   totalVotes: number;
-  candidates: Array<{ candidateId: string; candidateName: string; votes: number }>;
+  candidates: Array<{
+    candidateId: string;
+    candidateName: string;
+    votes: number;
+  }>;
 };
 
 export type AuditEntry = {
   id: string;
+  category: AuditCategory;
   action: string;
   actor: string;
   target: string;

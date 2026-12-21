@@ -1,8 +1,25 @@
-import Link from "next/link";
-import { createStaffAction } from "@/lib/actions";
 import { routes } from "@/lib/routes";
-import { Button, Card, Input, PageHeading } from "@/components/ui";
+import { Card, PageHeading } from "@/components/ui";
+import { Breadcrumb } from "@/components/layout/breadcrumb";
+import { ValidatorForm } from "@/components/domain/validator-form";
 
 export default function NewValidatorPage() {
-  return <><PageHeading eyebrow="AKSES STAF" title="Tambah Validator" description="Masukkan email yang akan diizinkan mengakses aplikasi Validating." /><Card><form action={createStaffAction} className="form-grid"><Input name="email" label="Email Validator" type="email" placeholder="nama@contoh.com" required /><div className="form-actions"><Link href={routes.validator.list}><Button type="button" variant="secondary">Batal</Button></Link><Button>Simpan Validator</Button></div></form></Card></>;
+  return (
+    <>
+      <Breadcrumb
+        items={[
+          { label: "Validator", href: routes.validator.list },
+          { label: "Tambah Validator" },
+        ]}
+      />
+      <PageHeading
+        eyebrow="Akses staf"
+        title="Tambah Validator"
+        description="Masukkan email yang akan diizinkan mengakses aplikasi Validating."
+      />
+      <Card>
+        <ValidatorForm />
+      </Card>
+    </>
+  );
 }

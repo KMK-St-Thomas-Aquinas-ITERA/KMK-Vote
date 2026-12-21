@@ -1,11 +1,65 @@
 "use client";
 
-import { Bell, PanelLeftClose } from "lucide-react";
+import Link from "next/link";
+import { Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { sidebarItems } from "@/lib/navigation";
+import { routes } from "@/lib/routes";
+import type { ActiveElectionSummary } from "./admin-shell";
 
-export function Topbar() {
+function resolveContextLabel(pathname: string): string {
+  const matched = sidebarItems.find(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+  );
+  if (!matched) return "Panel Admin";
+  if (pathname === routes.periode.baru) return "Periode / Baru";
+  if (pathname === routes.validator.baru) return "Validator / Tambah";
+  if (pathname.startsWith("/periode/") && pathname !== routes.periode.list) {
+    return "Periode / Detail";
+  }
+  return matched.label;
+}
+
+export function Topbar({
+  activeElection,
+  onMenuClick,
+}: {
+  activeElection: ActiveElectionSummary;
+  onMenuClick: () => void;
+}) {
   const pathname = usePathname();
-  const context = sidebarItems.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
-  return <header className="topbar"><div className="topbar-context"><PanelLeftClose size={18} /><span>{context?.label ?? "Admin"}</span></div><div className="topbar-period"><span>Periode aktif</span><span className="status-dot" /> <span>OPEN</span><Bell size={18} /></div></header>;
+  const contextLabel = resolveContextLabel(pathname);
+
+  return (
+    <header className="topbar">
+      <div className="topbar-left">
+        <button
+          type="button"
+          className="icon-button topbar-menu-btn"
+          aria-label="Buka menu navigasi"
+          onClick={onMenuClick}
+        >
+          <Menu size={20} aria-hidden="true" />
+        </button>
+        <span className="topbar-context">{contextLabel}</span>
+      </div>
+
+      {activeElection ? (
+        <Link
+          href={routes.periode.detail(activeElection.id)}
+          className="topbar-period topbar-period-open"
+          title={`Buka ${activeElection.name}`}
+        >
+          <span className="status-dot status-dot-open" aria-hidden="true" />
+          <span className="topbar-period-name">{activeElection.name}</span>
+          <span>OPEN</span>
+        </Link>
+      ) : (
+        <span className="topbar-period">
+          <span className="status-dot" aria-hidden="true" />
+          <span>Tidak ada periode OPEN</span>
+        </span>
+      )}
+    </header>
+  );
 }

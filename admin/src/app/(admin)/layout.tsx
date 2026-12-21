@@ -1,7 +1,43 @@
 import { Suspense } from "react";
-import { Sidebar } from "@/components/layout/sidebar";
-import { Topbar } from "@/components/layout/topbar";
+import { getActiveOpenElection } from "@/lib/data/mock-repository";
+import { AdminShell } from "@/components/layout/admin-shell";
 
-export default function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <div className="app-shell"><Suspense fallback={<div className="sidebar" aria-hidden="true" />}><Sidebar /></Suspense><div className="main-shell"><Suspense fallback={<header className="topbar" aria-hidden="true" />}><Topbar /></Suspense><main className="content">{children}</main></div></div>;
+function AdminShellLoader({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  const active = getActiveOpenElection();
+  return (
+    <AdminShell
+      activeElection={active ? { id: active.id, name: active.name } : null}
+    >
+      {children}
+    </AdminShell>
+  );
+}
+
+export default function AdminLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <Suspense
+      fallback={
+        <div className="app-shell">
+          <div className="sidebar" aria-hidden="true" />
+          <div className="main-shell">
+            <header className="topbar" aria-hidden="true" />
+            <main className="content">
+              <div className="skeleton skeleton-title" />
+              <div className="grid-3 section-gap">
+                <div className="skeleton skeleton-card" />
+                <div className="skeleton skeleton-card" />
+                <div className="skeleton skeleton-card" />
+              </div>
+            </main>
+          </div>
+        </div>
+      }
+    >
+      <AdminShellLoader>{children}</AdminShellLoader>
+    </Suspense>
+  );
 }

@@ -1,7 +1,28 @@
-import Link from "next/link";
+import { Info } from "lucide-react";
 import { routes } from "@/lib/routes";
-import { Button, Card } from "@/components/ui";
+import { ButtonLink, EmptyState } from "@/components/ui";
 
-export function RouteStateNotice({ title, description, backHref = routes.periode.list }: { title: string; description: string; backHref?: string }) {
-  return <Card><div className="empty-state"><h2>{title}</h2><p className="muted">{description}</p><Link href={backHref}><Button variant="secondary">Kembali</Button></Link></div></Card>;
+export function RouteStateNotice({
+  title,
+  description,
+  backHref = routes.periode.list,
+  backLabel = "Kembali",
+}: {
+  title: string;
+  description: string;
+  backHref?: string;
+  backLabel?: string;
+}) {
+  return (
+    <EmptyState
+      icon={<Info size={22} aria-hidden="true" />}
+      title={title}
+      description={description}
+      action={
+        <ButtonLink href={backHref} variant="secondary">
+          {backLabel}
+        </ButtonLink>
+      }
+    />
+  );
 }

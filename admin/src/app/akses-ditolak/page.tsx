@@ -1,8 +1,29 @@
-import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { routes } from "@/lib/routes";
-import { Button } from "@/components/ui";
+import { ButtonLink } from "@/components/ui";
 
 export default function AccessDeniedPage() {
-  return <div className="minimal-page"><div className="error-box"><ShieldCheck size={48} color="var(--danger)" /><h1>Akses ditolak</h1><p className="muted">Akun demo ini belum memiliki izin Admin/Main.</p><Link href={routes.login}><Button variant="secondary">Kembali ke login</Button></Link></div></div>;
+  return (
+    <main className="minimal-page">
+      <div className="error-box">
+        <div
+          className="error-box-icon error-box-icon-danger"
+          aria-hidden="true"
+        >
+          <ShieldAlert size={26} />
+        </div>
+        <p className="eyebrow">403 — Akses ditolak</p>
+        <h1>Izin Admin/Main diperlukan</h1>
+        <p className="muted">
+          Akun ini tidak terdaftar sebagai Admin/Main aktif pada daftar akses
+          staf SORA KMK.
+        </p>
+        <div className="heading-actions">
+          <ButtonLink href={routes.login} variant="secondary">
+            Kembali ke halaman login
+          </ButtonLink>
+        </div>
+      </div>
+    </main>
+  );
 }

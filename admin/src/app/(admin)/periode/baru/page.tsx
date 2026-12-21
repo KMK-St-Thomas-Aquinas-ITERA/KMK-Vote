@@ -1,8 +1,25 @@
-import Link from "next/link";
-import { createElectionAction } from "@/lib/actions";
 import { routes } from "@/lib/routes";
-import { Button, Card, PageHeading, Input } from "@/components/ui";
+import { Card, PageHeading } from "@/components/ui";
+import { Breadcrumb } from "@/components/layout/breadcrumb";
+import { PeriodForm } from "@/components/domain/period-form";
 
 export default function NewPeriodPage() {
-  return <><PageHeading eyebrow="PERIODE BARU" title="Buat periode pemilu" description="Periode baru akan disimpan sebagai DRAFT." /><Card><form action={createElectionAction} className="form-grid"><Input name="name" label="Nama periode" placeholder="Contoh: Pemilu KMK 2026/2027" required /><Input name="academicYear" label="Tahun akademik" placeholder="2026/2027" required /><div className="form-actions"><Link href={routes.periode.list}><Button type="button" variant="secondary">Batal</Button></Link><Button type="submit">Simpan sebagai DRAFT</Button></div></form></Card></>;
+  return (
+    <>
+      <Breadcrumb
+        items={[
+          { label: "Periode", href: routes.periode.list },
+          { label: "Buat periode" },
+        ]}
+      />
+      <PageHeading
+        eyebrow="Periode baru"
+        title="Buat periode pemilu"
+        description="Periode baru disimpan sebagai DRAFT. Setiap periode menggunakan struktur tabel yang sama berdasarkan election_id."
+      />
+      <Card>
+        <PeriodForm mode="create" cancelHref={routes.periode.list} />
+      </Card>
+    </>
+  );
 }

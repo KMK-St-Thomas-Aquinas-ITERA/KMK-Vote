@@ -1,15 +1,56 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createPositionAction } from "@/lib/actions";
 import { getElection } from "@/lib/data/mock-repository";
 import { routes } from "@/lib/routes";
-import { Button, Card, Input, PageHeading } from "@/components/ui";
+import { Card, PageHeading } from "@/components/ui";
+import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { RouteStateNotice } from "@/components/domain/route-state-notice";
+import { PositionForm } from "@/components/domain/position-form";
 
-export default async function NewPositionPage({ params }: { params: Promise<{ periodeId: string }> }) {
+export default async function NewPositionPage({
+  params,
+}: {
+  params: Promise<{ periodeId: string }>;
+}) {
   const { periodeId } = await params;
   const election = getElection(periodeId);
   if (!election) notFound();
-  if (election.status !== "DRAFT") return <RouteStateNotice title="Konfigurasi dibekukan" description="Jabatan hanya dapat ditambahkan saat DRAFT." backHref={routes.periode.jabatan(election.id)} />;
-  return <><PageHeading eyebrow="JABATAN BARU" title="Tambah jabatan" description="Gunakan nama bebas sesuai kebutuhan pemilu." /><Card><form action={createPositionAction.bind(null, election.id)} className="form-grid"><Input name="name" label="Nama jabatan" placeholder="Contoh: Ketua Umum" required /><div className="form-actions"><Link href={routes.periode.jabatan(election.id)}><Button type="button" variant="secondary">Batal</Button></Link><Button>Simpan jabatan</Button></div></form></Card></>;
+  if (election.status !== "DRAFT") {
+    return (
+      <RouteStateNotice
+        title="Konfigurasi dibekukan"
+        description="Jabatan hanya dapat ditambahkan ketika periode berstatus DRAFT."
+        backHref={routes.periode.jabatan(election.id)}
+        backLabel="Kembali ke jabatan"
+      />
+    );
+  }
+
+  const nextOrder =
+    election.positions.length > 0
+      ? Math.max(...election.positions.map((item) => item.displayOrder)) + 1
+      : 1;
+
+  return (
+    <>
+      <Breadcrumb
+        items={[
+          { label: "Jabatan & kandidat", href: routes.periode.jabatan(election.id) },
+          { label: "Tambah jabatan" },
+        ]}
+      />
+      <PageHeading
+        eyebrow="Jabatan baru"
+        title="Tambah jabatan"
+        description="Gunakan nama jabatan bebas sesuai kebutuhan pemilihan. Setiap jabatan wajib dipilih tepat satu kandidat."
+      />
+      <Card>
+        <PositionForm
+          mode="create"
+          electionId={election.id}
+          defaultDisplayOrder={nextOrder}
+          cancelHref={routes.periode.jabatan(election.id)}
+        />
+      </Card>
+    </>
+  );
 }
