@@ -352,6 +352,40 @@ export function ParticipantsTable({
     );
   }
 
+  if (participants.length === 0) {
+    return (
+      <section
+        aria-labelledby="participants-empty-title"
+        className="mt-4 min-h-[260px] border border-[#d5d5d5] bg-white p-4 sm:p-6"
+      >
+        <h2
+          id="participants-empty-title"
+          className="text-[17px] font-semibold leading-6"
+        >
+          Data masih kosong
+        </h2>
+        <p className="mt-1 text-[12px] text-[#777]">Daftar / area isi</p>
+
+        <div className="mt-4 border border-[#d5d5d5] bg-[#f2f2f2] p-4 sm:p-5">
+          <h3 className="text-[15px] font-semibold">
+            Belum ada partisipan tercatat
+          </h3>
+          <p className="mt-3 text-[12px] leading-5 sm:text-[13px]">
+            Partisipan akan tercatat setelah login pada periode OPEN. Tidak ada
+            penambahan manual.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-4 min-h-10 border border-[#333] bg-white px-4 text-[13px] font-semibold hover:bg-[#e9e9e9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
+          >
+            Muat ulang
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <>
       <div className="mt-4">
