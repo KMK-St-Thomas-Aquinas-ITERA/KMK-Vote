@@ -101,13 +101,12 @@ export default function DashboardPage() {
             >
               Daftar Partisipan
             </Link>
-            <button
-              type="button"
-              disabled
-              className="cursor-not-allowed px-2 py-1.5 text-left text-[9px] text-[#777]"
+            <Link
+              href="/dashboard/riwayat-verifikasi"
+              className="px-2 py-1.5 text-[9px] hover:bg-[#ededed]"
             >
               Riwayat Verifikasi
-            </button>
+            </Link>
           </nav>
 
           <div className="mt-6 hidden text-[8px] leading-[1.45] text-[#777] md:block">
