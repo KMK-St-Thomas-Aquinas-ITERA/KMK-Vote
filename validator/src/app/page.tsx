@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
     <div className="flex min-h-dvh flex-col border-4 border-[#292929] bg-[#f2f2f2] font-sans text-[#303030]">
@@ -7,8 +9,8 @@ export default function Home() {
             01 / Login panitia
           </h1>
           <p className="mt-1 text-[10px] leading-4 text-[#737373]">
-            Area log dan akses tunggal di tengah. Hanya akun Google petugas yang
-            diizinkan, tanpa pendaftaran publik.
+            Pratinjau alur validator. Login Google dan pembatasan akun akan
+            dihubungkan pada tahap autentikasi.
           </p>
         </div>
         <nav
@@ -45,17 +47,17 @@ export default function Home() {
             partisipan di TPS KMK ITERA.
           </p>
 
-          <button
-            type="button"
-            aria-label="Masuk dengan Google (integrasi belum tersedia)"
+          <Link
+            href="/dashboard"
+            aria-label="Lanjutkan ke dashboard pratinjau tanpa autentikasi"
             className="mt-4 flex h-[28px] w-full items-center justify-center rounded-[2px] bg-[#202020] px-3 text-[10px] font-medium text-white transition-colors hover:bg-[#383838] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
           >
             Masuk dengan Google
-          </button>
+          </Link>
 
           <p className="mt-[14px] text-[9px] leading-[1.45] text-[#858585]">
-            Akses hanya untuk Validator aktif dengan email yang diizinkan
-            panitia. Autentikasi Google melalui Supabase Auth.
+            Pratinjau frontend tanpa autentikasi. Integrasi akun Google akan
+            ditambahkan kemudian.
           </p>
 
           <div className="mt-[15px] border-t border-[#e5e5e5] pt-[11px]">

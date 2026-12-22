@@ -2,10 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/utils/supabase/middleware";
 
 export async function proxy(request: NextRequest) {
-  if (
-    process.env.NODE_ENV === "development" &&
-    process.env.SKIP_SUPABASE_PROXY === "true"
-  ) {
+  if (process.env.NODE_ENV === "development") {
     return NextResponse.next();
   }
 
