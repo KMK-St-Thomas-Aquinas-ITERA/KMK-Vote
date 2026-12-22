@@ -62,7 +62,8 @@ export function ValidatorTable({ staff }: { staff: StaffMember[] }) {
         </Banner>
       )}
 
-      <search className="filter-row" aria-label="Filter daftar Validator">
+      <div className="data-card">
+      <search className="data-card-toolbar" aria-label="Filter daftar Validator">
         <div className="field search">
           <label className="field-label" htmlFor="validator-search">
             Cari Validator
@@ -170,7 +171,7 @@ export function ValidatorTable({ staff }: { staff: StaffMember[] }) {
         </tbody>
       </Table>
 
-      <div className="pagination">
+      <div className="data-card-footer">
         <span>
           Menampilkan {pageItems.length} dari {filtered.length} Validator
         </span>
@@ -195,6 +196,7 @@ export function ValidatorTable({ staff }: { staff: StaffMember[] }) {
             Berikutnya
           </Button>
         </div>
+      </div>
       </div>
     </>
   );

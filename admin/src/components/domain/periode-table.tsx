@@ -42,8 +42,8 @@ export function PeriodeTable({ elections }: { elections: Election[] }) {
   }
 
   return (
-    <>
-      <search className="filter-row" aria-label="Filter daftar periode">
+    <div className="data-card">
+      <search className="data-card-toolbar" aria-label="Filter daftar periode">
         <div className="field search">
           <label className="field-label" htmlFor="periode-search">
             Cari periode
@@ -169,7 +169,7 @@ export function PeriodeTable({ elections }: { elections: Election[] }) {
         </tbody>
       </Table>
 
-      <div className="pagination">
+      <div className="data-card-footer">
         <span>
           Menampilkan {pageItems.length} dari {filtered.length} periode
         </span>
@@ -195,6 +195,6 @@ export function PeriodeTable({ elections }: { elections: Election[] }) {
           </Button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

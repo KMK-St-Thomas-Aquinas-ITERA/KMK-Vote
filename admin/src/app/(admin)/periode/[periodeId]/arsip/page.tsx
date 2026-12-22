@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import {
+  Award,
   Clock3,
   LockKeyhole,
   UserCheck,
@@ -16,6 +17,7 @@ import {
   ProgressBar,
 } from "@/components/ui";
 import { CsvDownload } from "@/components/domain/csv-download";
+import { ParticipationBar } from "@/components/domain/participation-bar";
 
 function formatShare(votes: number, total: number): string {
   if (total <= 0) return "0,0%";
@@ -71,56 +73,64 @@ export default async function ArchivePage({
       </Banner>
 
       {stats && (
-        <div className="grid-4">
-          <Card className="stat-card">
-            <div className="stat-card-head">
-              <span>Total partisipan</span>
-              <span className="stat-icon">
-                <Users size={17} aria-hidden="true" />
-              </span>
-            </div>
-            <strong className="stat-value">{stats.totalParticipants}</strong>
-            <span className="stat-hint">Akun tercatat (tanpa DPT)</span>
-          </Card>
-          <Card className="stat-card">
-            <div className="stat-card-head">
-              <span>PENDING</span>
-              <span className="stat-icon stat-icon-warning">
-                <Clock3 size={17} aria-hidden="true" />
-              </span>
-            </div>
-            <strong className="stat-value">{stats.pending}</strong>
-            <span className="stat-hint">Tidak tervalidasi saat penutupan</span>
-          </Card>
-          <Card className="stat-card">
-            <div className="stat-card-head">
-              <span>VALIDATED</span>
-              <span className="stat-icon">
-                <UserCheck size={17} aria-hidden="true" />
-              </span>
-            </div>
-            <strong className="stat-value">{stats.validatedNotVoted}</strong>
-            <span className="stat-hint">Tervalidasi, tidak memilih</span>
-          </Card>
-          <Card className="stat-card">
-            <div className="stat-card-head">
-              <span>VOTED</span>
-              <span className="stat-icon stat-icon-success">
-                <Vote size={17} aria-hidden="true" />
-              </span>
-            </div>
-            <strong className="stat-value">{stats.voted}</strong>
-            <span className="stat-hint">Suara berhasil tercatat</span>
-          </Card>
-        </div>
+        <>
+          <div className="grid-4">
+            <Card className="stat-card stat-card-brand">
+              <div className="stat-card-head">
+                <span>Total partisipan</span>
+                <span className="stat-icon">
+                  <Users size={18} aria-hidden="true" />
+                </span>
+              </div>
+              <strong className="stat-value">{stats.totalParticipants}</strong>
+              <span className="stat-hint">Akun tercatat (tanpa DPT)</span>
+            </Card>
+            <Card className="stat-card stat-card-amber">
+              <div className="stat-card-head">
+                <span>PENDING</span>
+                <span className="stat-icon stat-icon-warning">
+                  <Clock3 size={18} aria-hidden="true" />
+                </span>
+              </div>
+              <strong className="stat-value">{stats.pending}</strong>
+              <span className="stat-hint">Tidak tervalidasi saat penutupan</span>
+            </Card>
+            <Card className="stat-card stat-card-teal">
+              <div className="stat-card-head">
+                <span>VALIDATED</span>
+                <span className="stat-icon stat-icon-teal">
+                  <UserCheck size={18} aria-hidden="true" />
+                </span>
+              </div>
+              <strong className="stat-value">{stats.validatedNotVoted}</strong>
+              <span className="stat-hint">Tervalidasi, tidak memilih</span>
+            </Card>
+            <Card className="stat-card stat-card-emerald">
+              <div className="stat-card-head">
+                <span>VOTED</span>
+                <span className="stat-icon stat-icon-success">
+                  <Vote size={18} aria-hidden="true" />
+                </span>
+              </div>
+              <strong className="stat-value">{stats.voted}</strong>
+              <span className="stat-hint">Suara berhasil tercatat</span>
+            </Card>
+          </div>
+
+          <ParticipationBar
+            stats={stats}
+            title="Distribusi akhir partisipan tercatat"
+            className="section-gap"
+          />
+        </>
       )}
 
       <div className="grid-2 section-gap">
         {results.map((result) => {
-          const topVotes = Math.max(
-            0,
-            ...result.candidates.map((item) => item.votes),
+          const ranked = [...result.candidates].sort(
+            (a, b) => b.votes - a.votes,
           );
+          const topVotes = ranked[0]?.votes ?? 0;
           return (
             <Card key={result.positionId}>
               <div className="card-header" style={{ marginBottom: 4 }}>
@@ -134,7 +144,7 @@ export default async function ArchivePage({
               </p>
 
               <div className="result-list">
-                {result.candidates.map((candidate) => {
+                {ranked.map((candidate, index) => {
                   const isLeading =
                     result.totalVotes > 0 && candidate.votes === topVotes;
                   return (
@@ -144,6 +154,16 @@ export default async function ArchivePage({
                     >
                       <header>
                         <span className="result-name">
+                          <span
+                            className={`rank-pill ${isLeading ? "rank-pill-leading" : ""}`.trim()}
+                            aria-label={`Peringkat ${index + 1}`}
+                          >
+                            {isLeading ? (
+                              <Award size={13} aria-hidden="true" />
+                            ) : (
+                              `#${index + 1}`
+                            )}
+                          </span>
                           <span>{candidate.candidateName}</span>
                           {isLeading && <Badge status="open">Tertinggi</Badge>}
                         </span>

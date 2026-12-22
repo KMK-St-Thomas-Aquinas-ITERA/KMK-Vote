@@ -1,4 +1,11 @@
-import { Info, LogIn, ShieldCheck, Sprout } from "lucide-react";
+import {
+  Info,
+  LockKeyhole,
+  LogIn,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sprout,
+} from "lucide-react";
 import { signInDemo } from "@/lib/auth-actions";
 import { Banner, Button } from "@/components/ui";
 
@@ -20,17 +27,47 @@ export default function LoginPage() {
           <p className="eyebrow">Panel Admin / Main</p>
           <h1>Mengelola pemilu dengan jernih dan terarah.</h1>
           <p>
-            Panel administrasi SORA membantu KMK menyiapkan periode, jabatan,
-            kandidat, allowlist Validator, pemantauan partisipasi, serta
-            rekapitulasi agregat secara transparan.
+            Pusat kendali pemilihan digital Keluarga Mahasiswa Katolik ITERA
+            untuk menyiapkan periode, kandidat, allowlist Validator, serta
+            rekapitulasi agregat yang transparan.
           </p>
+
+          <ul className="login-features">
+            <li>
+              <span className="login-feature-icon" aria-hidden="true">
+                <SlidersHorizontal size={15} />
+              </span>
+              <span>
+                Konfigurasi jabatan dan kandidat dinamis khusus pada status
+                DRAFT.
+              </span>
+            </li>
+            <li>
+              <span className="login-feature-icon" aria-hidden="true">
+                <ShieldCheck size={15} />
+              </span>
+              <span>
+                Allowlist Validator dan audit tindakan administratif yang
+                terpantau.
+              </span>
+            </li>
+            <li>
+              <span className="login-feature-icon" aria-hidden="true">
+                <LockKeyhole size={15} />
+              </span>
+              <span>
+                Pemisahan ketat data partisipasi dari isi surat suara dan ekspor
+                CSV.
+              </span>
+            </li>
+          </ul>
         </div>
 
         <p className="login-footer">© 2026 Keluarga Mahasiswa Katolik ITERA</p>
       </section>
 
       <section className="login-access">
-        <div className="login-box">
+        <div className="login-card">
           <div className="brand login-mobile-brand">
             <span className="brand-mark">
               <Sprout size={20} aria-hidden="true" />

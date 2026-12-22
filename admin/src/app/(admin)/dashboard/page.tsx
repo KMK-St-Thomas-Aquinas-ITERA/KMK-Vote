@@ -1,9 +1,12 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
+  CalendarDays,
   CalendarRange,
   ClipboardCheck,
   Clock3,
+  Layers,
+  LockKeyhole,
   Plus,
   ScrollText,
   UserCheck,
@@ -25,6 +28,7 @@ import {
   EmptyState,
   PageHeading,
 } from "@/components/ui";
+import { ParticipationBar } from "@/components/domain/participation-bar";
 
 export default function DashboardPage() {
   const elections = getElections();
@@ -54,57 +58,84 @@ export default function DashboardPage() {
 
       {active && stats ? (
         <>
-          <Card className="active-banner">
+          <section className="card active-banner" aria-label="Periode aktif">
             <div className="active-banner-meta">
-              <Badge status="OPEN">OPEN</Badge>
+              <span className="hero-live-pill">
+                <span className="hero-live-dot" aria-hidden="true" />
+                <span>Sedang Berlangsung · OPEN</span>
+              </span>
               <h2>{active.name}</h2>
-              <p className="muted">
-                Tahun akademik {active.academicYear} · Konfigurasi jabatan dan
-                kandidat dibekukan selama periode berlangsung.
+              <p>
+                Pemungutan suara dan verifikasi aktif berjalan. Konfigurasi
+                jabatan, kandidat, dan foto dibekukan.
               </p>
+              <div className="hero-meta-strip">
+                <span className="hero-meta-chip">
+                  <CalendarDays size={13} aria-hidden="true" />
+                  <span>TA {active.academicYear}</span>
+                </span>
+                <span className="hero-meta-chip tabular-nums">
+                  <Layers size={13} aria-hidden="true" />
+                  <span>
+                    {active.positions.filter((p) => p.isActive).length} jabatan
+                    aktif
+                  </span>
+                </span>
+                <span className="hero-meta-chip">
+                  <LockKeyhole size={13} aria-hidden="true" />
+                  <span>Konfigurasi dibekukan</span>
+                </span>
+              </div>
             </div>
             <div className="active-banner-actions">
               <ButtonLink
                 href={routes.periode.statistik(active.id)}
-                variant="secondary"
+                variant="hero-ghost"
               >
                 <span>Statistik</span>
               </ButtonLink>
-              <ButtonLink href={routes.periode.detail(active.id)}>
+              <ButtonLink
+                href={routes.periode.detail(active.id)}
+                variant="hero-primary"
+              >
                 <span>Kelola periode</span>
                 <ArrowUpRight size={15} aria-hidden="true" />
               </ButtonLink>
             </div>
-          </Card>
+          </section>
 
           <div className="grid-4 section-gap">
             <StatCard
               label="Total partisipan"
               value={stats.totalParticipants}
               hint="Akun tercatat pada periode ini (tanpa DPT)"
-              icon={<Users size={17} aria-hidden="true" />}
+              accent="brand"
+              icon={<Users size={18} aria-hidden="true" />}
             />
             <StatCard
               label="PENDING"
               value={stats.pending}
               hint="Menunggu verifikasi Validator"
-              tone="warning"
-              icon={<Clock3 size={17} aria-hidden="true" />}
+              accent="amber"
+              icon={<Clock3 size={18} aria-hidden="true" />}
             />
             <StatCard
               label="VALIDATED"
               value={stats.validatedNotVoted}
               hint="Tervalidasi, belum memberikan suara"
-              icon={<ClipboardCheck size={17} aria-hidden="true" />}
+              accent="teal"
+              icon={<ClipboardCheck size={18} aria-hidden="true" />}
             />
             <StatCard
               label="VOTED"
               value={stats.voted}
               hint="Sudah berhasil memberikan suara"
-              tone="success"
-              icon={<Vote size={17} aria-hidden="true" />}
+              accent="emerald"
+              icon={<Vote size={18} aria-hidden="true" />}
             />
           </div>
+
+          <ParticipationBar stats={stats} className="section-gap" />
         </>
       ) : (
         <EmptyState
@@ -210,17 +241,25 @@ function StatCard({
   value,
   hint,
   icon,
-  tone,
+  accent,
 }: {
   label: string;
   value: number;
   hint: string;
   icon: React.ReactNode;
-  tone?: "warning" | "success";
+  accent: "brand" | "amber" | "teal" | "emerald";
 }) {
-  const iconClass = tone ? `stat-icon stat-icon-${tone}` : "stat-icon";
+  const iconClass =
+    accent === "amber"
+      ? "stat-icon stat-icon-warning"
+      : accent === "teal"
+        ? "stat-icon stat-icon-teal"
+        : accent === "emerald"
+          ? "stat-icon stat-icon-success"
+          : "stat-icon";
+
   return (
-    <Card className="stat-card">
+    <Card className={`stat-card stat-card-${accent}`}>
       <div className="stat-card-head">
         <span>{label}</span>
         <span className={iconClass}>{icon}</span>

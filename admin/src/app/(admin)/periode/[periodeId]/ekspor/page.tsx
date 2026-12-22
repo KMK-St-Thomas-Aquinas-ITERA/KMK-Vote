@@ -60,7 +60,7 @@ export default async function ExportPage({
       </Banner>
 
       <div className="grid-2">
-        <Card className="export-card">
+        <Card className="export-card export-card-primary">
           <div className="export-card-icon" aria-hidden="true">
             <FileBarChart2 size={22} />
           </div>
@@ -69,9 +69,12 @@ export default async function ExportPage({
             Ringkasan jumlah suara per jabatan dan kandidat tanpa identitas
             pemilih.
           </p>
-          <p className="export-card-meta tabular-nums">
-            {resultRows.length} baris · kolom: Jabatan, Kandidat, Suara
-          </p>
+          <div className="meta-chips">
+            <span className="meta-chip tabular-nums">
+              {resultRows.length} baris data
+            </span>
+            <span className="meta-chip">Jabatan · Kandidat · Suara</span>
+          </div>
           <div className="export-card-footer">
             <CsvDownload
               electionId={election.id}
@@ -84,7 +87,7 @@ export default async function ExportPage({
           </div>
         </Card>
 
-        <Card className="export-card">
+        <Card className="export-card export-card-teal">
           <div className="export-card-icon" aria-hidden="true">
             <FileSpreadsheet size={22} />
           </div>
@@ -93,9 +96,12 @@ export default async function ExportPage({
             Empat angka statistik partisipasi tanpa memasangkan identitas dengan
             pilihan kandidat.
           </p>
-          <p className="export-card-meta tabular-nums">
-            {participationRows.length} baris · kolom: Metrik, Jumlah
-          </p>
+          <div className="meta-chips">
+            <span className="meta-chip tabular-nums">
+              {participationRows.length} baris data
+            </span>
+            <span className="meta-chip">Metrik · Jumlah</span>
+          </div>
           <div className="export-card-footer">
             <CsvDownload
               electionId={election.id}

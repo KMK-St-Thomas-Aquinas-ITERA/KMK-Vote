@@ -52,7 +52,7 @@ export function Topbar({
         >
           <span className="status-dot status-dot-open" aria-hidden="true" />
           <span className="topbar-period-name">{activeElection.name}</span>
-          <span>OPEN</span>
+          <span className="topbar-period-tag">OPEN</span>
         </Link>
       ) : (
         <span className="topbar-period">

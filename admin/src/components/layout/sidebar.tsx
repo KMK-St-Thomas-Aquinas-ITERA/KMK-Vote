@@ -23,7 +23,7 @@ export function Sidebar({
       <div className="sidebar-head">
         <Link href="/dashboard" className="brand" onClick={onClose}>
           <span className="brand-mark">
-            <Sprout size={20} />
+            <Sprout size={18} />
           </span>
           <div>
             <strong>SORA</strong>
@@ -37,7 +37,7 @@ export function Sidebar({
             aria-label="Tutup menu navigasi"
             onClick={onClose}
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         )}
       </div>
@@ -56,22 +56,16 @@ export function Sidebar({
               className={active ? "nav-item active" : "nav-item"}
               onClick={onClose}
             >
-              <Icon size={18} aria-hidden="true" />
+              <Icon size={17} aria-hidden="true" />
               <span>{label}</span>
             </Link>
           );
         })}
       </nav>
 
-      <div className="sidebar-note">
-        <div className="sidebar-note-head">
-          <Sprout size={16} aria-hidden="true" />
-          <span>Mode Frontend Demo</span>
-        </div>
-        <p>
-          Data berjalan di memori lokal. Seluruh aturan lifecycle mengikuti PRD
-          SORA KMK v1.2.
-        </p>
+      <div className="sidebar-env">
+        <span className="sidebar-env-dot" aria-hidden="true" />
+        <span>Mode Demo Lokal · PRD v1.2</span>
       </div>
 
       <div className="account">
@@ -89,7 +83,7 @@ export function Sidebar({
             title="Keluar"
             className="icon-button icon-button-danger"
           >
-            <LogOut size={17} aria-hidden="true" />
+            <LogOut size={16} aria-hidden="true" />
           </button>
         </form>
       </div>

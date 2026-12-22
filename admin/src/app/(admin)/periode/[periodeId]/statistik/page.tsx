@@ -12,6 +12,7 @@ import { getElection, getStats } from "@/lib/data/mock-repository";
 import { routes } from "@/lib/routes";
 import { Banner, ButtonLink, Card, PageHeading } from "@/components/ui";
 import { RouteStateNotice } from "@/components/domain/route-state-notice";
+import { ParticipationBar } from "@/components/domain/participation-bar";
 
 export default async function StatisticsPage({
   params,
@@ -65,32 +66,36 @@ export default async function StatisticsPage({
 
       <div className="grid-4">
         <StatCard
-          icon={<Users size={17} aria-hidden="true" />}
+          icon={<Users size={18} aria-hidden="true" />}
           label="Total partisipan"
           value={stats.totalParticipants}
           hint="Akun unik yang tercatat"
+          accent="brand"
         />
         <StatCard
-          icon={<Clock3 size={17} aria-hidden="true" />}
+          icon={<Clock3 size={18} aria-hidden="true" />}
           label="PENDING"
           value={stats.pending}
           hint="Belum diverifikasi Validator"
-          tone="warning"
+          accent="amber"
         />
         <StatCard
-          icon={<UserCheck size={17} aria-hidden="true" />}
+          icon={<UserCheck size={18} aria-hidden="true" />}
           label="VALIDATED"
           value={stats.validatedNotVoted}
           hint="Tervalidasi, belum memilih"
+          accent="teal"
         />
         <StatCard
-          icon={<Vote size={17} aria-hidden="true" />}
+          icon={<Vote size={18} aria-hidden="true" />}
           label="VOTED"
           value={stats.voted}
           hint="Suara berhasil tercatat"
-          tone="success"
+          accent="emerald"
         />
       </div>
+
+      <ParticipationBar stats={stats} className="section-gap" />
 
       {isOpen ? (
         <Card className="section-gap">
@@ -135,17 +140,25 @@ function StatCard({
   label,
   value,
   hint,
-  tone,
+  accent,
 }: {
   icon: React.ReactNode;
   label: string;
   value: number;
   hint: string;
-  tone?: "warning" | "success";
+  accent: "brand" | "amber" | "teal" | "emerald";
 }) {
-  const iconClass = tone ? `stat-icon stat-icon-${tone}` : "stat-icon";
+  const iconClass =
+    accent === "amber"
+      ? "stat-icon stat-icon-warning"
+      : accent === "teal"
+        ? "stat-icon stat-icon-teal"
+        : accent === "emerald"
+          ? "stat-icon stat-icon-success"
+          : "stat-icon";
+
   return (
-    <Card className="stat-card">
+    <Card className={`stat-card stat-card-${accent}`}>
       <div className="stat-card-head">
         <span>{label}</span>
         <span className={iconClass}>{icon}</span>

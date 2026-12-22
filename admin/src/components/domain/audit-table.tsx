@@ -83,8 +83,8 @@ export function AuditTable({
   }
 
   return (
-    <>
-      <search className="filter-row" aria-label="Filter audit log">
+    <div className="data-card">
+      <search className="data-card-toolbar" aria-label="Filter audit log">
         <div className="field search">
           <label className="field-label" htmlFor="audit-search">
             Cari audit
@@ -194,7 +194,7 @@ export function AuditTable({
         </tbody>
       </Table>
 
-      <div className="pagination">
+      <div className="data-card-footer">
         <span>
           Menampilkan {pageItems.length} dari {filtered.length} entri audit
         </span>
@@ -220,6 +220,6 @@ export function AuditTable({
           </Button>
         </div>
       </div>
-    </>
+    </div>
   );
 }
