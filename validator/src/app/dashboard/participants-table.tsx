@@ -263,8 +263,10 @@ function VerificationConfirmation({
 
 export function ParticipantsTable({
   participants,
+  isLoading = false,
 }: {
   participants: ParticipantRecord[];
+  isLoading?: boolean;
 }) {
   const [selectedParticipant, setSelectedParticipant] =
     useState<ParticipantRecord | null>(null);
@@ -305,6 +307,49 @@ export function ParticipantsTable({
     setSelectedParticipant(null);
     setConfirming(false);
     setVerificationNotice(null);
+  }
+
+  if (isLoading) {
+    return (
+      <section
+        aria-labelledby="participants-loading-title"
+        aria-busy="true"
+        className="mt-4 min-h-[260px] border border-[#d5d5d5] bg-white p-4 sm:p-6"
+      >
+        <h2
+          id="participants-loading-title"
+          className="text-[17px] font-semibold leading-6"
+        >
+          Memuat data
+        </h2>
+        <p className="mt-1 text-[12px] text-[#777]">Daftar / tabel</p>
+
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-4 border border-[#d5d5d5] bg-[#f2f2f2] p-4 sm:p-5"
+        >
+          <p className="text-[15px] font-semibold">Memuat partisipan...</p>
+          <p className="mt-3 text-[12px] leading-5 sm:text-[13px]">
+            Mohon tunggu. Pencarian dan tindakan belum tersedia.
+          </p>
+          <div
+            aria-hidden="true"
+            className="mt-3 space-y-2.5"
+          >
+            {[0, 1, 2].map((row) => (
+              <div
+                key={row}
+                className="grid grid-cols-[minmax(0,1fr)_72px] gap-3"
+              >
+                <div className="h-4 animate-pulse bg-[#d4d4d4]" />
+                <div className="h-4 animate-pulse bg-[#d4d4d4]" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
   }
 
   return (
