@@ -62,12 +62,7 @@ export default async function ArchivePage({
             ? `Dikunci pada ${election.lockedAt}${election.lockedBy ? ` oleh ${election.lockedBy}` : ""}. Data hanya dapat dibaca dan diekspor.`
             : "Data historis bersifat read-only melalui operasi normal."
         }
-        actions={
-          <Badge status="LOCKED">
-            <LockKeyhole size={11} aria-hidden="true" />
-            <span>LOCKED</span>
-          </Badge>
-        }
+        actions={<Badge status="LOCKED">LOCKED</Badge>}
       />
 
       <Banner tone="info" icon={<LockKeyhole size={16} />}>

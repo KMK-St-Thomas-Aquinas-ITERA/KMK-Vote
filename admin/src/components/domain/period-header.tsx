@@ -1,4 +1,4 @@
-import { LockKeyhole, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import type { Election } from "@/lib/domain/types";
 import { routes } from "@/lib/routes";
 import { Badge, ButtonLink } from "@/components/ui";
@@ -20,12 +20,7 @@ export function PeriodHeader({ election }: { election: Election }) {
           <p className="eyebrow">Periode pemilu</p>
           <h1>{election.name}</h1>
           <div className="period-header-sub">
-            <Badge status={election.status}>
-              {election.status === "LOCKED" && (
-                <LockKeyhole size={11} aria-hidden="true" />
-              )}
-              <span>{election.status}</span>
-            </Badge>
+            <Badge status={election.status}>{election.status}</Badge>
             <span className="muted">Tahun akademik {election.academicYear}</span>
           </div>
         </div>

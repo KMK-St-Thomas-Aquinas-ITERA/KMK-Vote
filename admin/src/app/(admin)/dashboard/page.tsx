@@ -4,7 +4,6 @@ import {
   CalendarRange,
   ClipboardCheck,
   Clock3,
-  LockKeyhole,
   Plus,
   ScrollText,
   UserCheck,
@@ -124,7 +123,7 @@ export default function DashboardPage() {
       )}
 
       <div className="grid-2 section-gap">
-        <Card>
+        <Card className="card-stretch">
           <div className="card-header">
             <h2>Daftar periode</h2>
             <ButtonLink href={routes.periode.list} variant="ghost" size="sm">
@@ -151,19 +150,14 @@ export default function DashboardPage() {
                       jabatan
                     </span>
                   </div>
-                  <Badge status={election.status}>
-                    {election.status === "LOCKED" && (
-                      <LockKeyhole size={11} aria-hidden="true" />
-                    )}
-                    <span>{election.status}</span>
-                  </Badge>
+                  <Badge status={election.status}>{election.status}</Badge>
                 </Link>
               );
             })}
           </div>
         </Card>
 
-        <Card>
+        <Card className="card-stretch">
           <div className="card-header">
             <h2>Ringkasan operasional</h2>
             <ButtonLink href={routes.audit} variant="ghost" size="sm">
@@ -195,7 +189,7 @@ export default function DashboardPage() {
               <dd>{recentAudits[0]?.action ?? "—"}</dd>
             </div>
           </dl>
-          <div style={{ marginTop: 18 }}>
+          <div className="card-footer">
             <ButtonLink
               href={routes.validator.list}
               variant="secondary"

@@ -1,6 +1,5 @@
 export type ElectionStatus = "DRAFT" | "OPEN" | "CLOSED" | "LOCKED";
 export type ValidationStatus = "PENDING" | "VALIDATED";
-export type AuditCategory = "lifecycle" | "config" | "staff" | "export";
 
 export type ActionState = {
   error?: string;
@@ -79,7 +78,6 @@ export type PositionResult = {
 
 export type AuditEntry = {
   id: string;
-  category: AuditCategory;
   action: string;
   actor: string;
   target: string;

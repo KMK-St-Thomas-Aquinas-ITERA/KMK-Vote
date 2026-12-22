@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpRight, LockKeyhole, RotateCcw, Search } from "lucide-react";
+import { ArrowUpRight, RotateCcw, Search } from "lucide-react";
 import type { Election } from "@/lib/domain/types";
 import { routes } from "@/lib/routes";
 import { Badge, Button, ButtonLink, Select, Table } from "@/components/ui";
@@ -94,10 +94,18 @@ export function PeriodeTable({ elections }: { elections: Election[] }) {
         <thead>
           <tr>
             <th>Periode</th>
-            <th>Status</th>
-            <th>Tahun</th>
-            <th>Dibuat</th>
-            <th className="cell-actions">Aksi</th>
+            <th className="cell-center" style={{ width: 140 }}>
+              Status
+            </th>
+            <th className="cell-center" style={{ width: 130 }}>
+              Tahun
+            </th>
+            <th className="cell-center" style={{ width: 130 }}>
+              Dibuat
+            </th>
+            <th className="cell-center" style={{ width: 120 }}>
+              Aksi
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -134,18 +142,22 @@ export function PeriodeTable({ elections }: { elections: Election[] }) {
                       kandidat aktif
                     </span>
                   </td>
-                  <td>
-                    <Badge status={election.status}>
-                      {election.status === "LOCKED" && (
-                        <LockKeyhole size={11} aria-hidden="true" />
-                      )}
-                      <span>{election.status}</span>
-                    </Badge>
+                  <td className="cell-center">
+                    <Badge status={election.status}>{election.status}</Badge>
                   </td>
-                  <td className="tabular-nums">{election.academicYear}</td>
-                  <td className="tabular-nums">{election.createdAt}</td>
-                  <td className="cell-actions">
-                    <ButtonLink href={detailHref} variant="ghost" size="sm">
+                  <td className="cell-center tabular-nums">
+                    {election.academicYear}
+                  </td>
+                  <td className="cell-center tabular-nums">
+                    {election.createdAt}
+                  </td>
+                  <td className="cell-center">
+                    <ButtonLink
+                      href={detailHref}
+                      variant="ghost"
+                      size="sm"
+                      className="periode-action-btn"
+                    >
                       <span>{election.status === "LOCKED" ? "Arsip" : "Buka"}</span>
                       <ArrowUpRight size={14} aria-hidden="true" />
                     </ButtonLink>

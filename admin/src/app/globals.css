@@ -599,6 +599,22 @@ code,
   margin-bottom: 16px;
 }
 
+.card-stretch {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.card-footer {
+  margin-top: auto;
+  padding-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .section-gap {
   margin-top: 20px;
 }
@@ -755,13 +771,16 @@ code,
 .badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
+  min-width: 96px;
   min-height: 24px;
   border-radius: 999px;
   padding: 0 10px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
+  text-align: center;
   white-space: nowrap;
   flex-shrink: 0;
   border: 1px solid transparent;
@@ -862,6 +881,7 @@ code,
 .field {
   display: grid;
   gap: 6px;
+  align-content: start;
 }
 
 .field-label {
@@ -889,6 +909,7 @@ code,
 
 .input {
   width: 100%;
+  height: 44px;
   min-height: 44px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
@@ -915,15 +936,31 @@ code,
 }
 
 .textarea {
+  height: auto;
   padding: 10px 12px;
   min-height: 96px;
   resize: vertical;
   line-height: 1.5;
 }
 
+.select-wrap {
+  position: relative;
+}
+
 .select {
-  appearance: auto;
-  padding-right: 30px;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 38px;
+  cursor: pointer;
+}
+
+.select-icon {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
 }
 
 .checkbox-row {
@@ -955,6 +992,7 @@ code,
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
   gap: 16px;
+  align-items: start;
 }
 
 .form-actions {
@@ -1058,6 +1096,10 @@ code,
   min-width: 220px;
 }
 
+.filter-row .button {
+  min-height: 44px;
+}
+
 .table-wrap {
   overflow-x: auto;
   background: var(--surface);
@@ -1120,6 +1162,19 @@ tbody tr:last-child td {
 .cell-actions {
   text-align: right;
   white-space: nowrap;
+}
+
+.cell-center {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.validator-action-btn {
+  min-width: 108px;
+}
+
+.periode-action-btn {
+  min-width: 88px;
 }
 
 .cell-empty {

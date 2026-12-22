@@ -167,7 +167,7 @@ export default async function PositionsPage({
                               position.id,
                               candidate.id,
                             )}
-                            variant="ghost"
+                            variant="secondary"
                             size="sm"
                           >
                             <Pencil size={13} aria-hidden="true" />

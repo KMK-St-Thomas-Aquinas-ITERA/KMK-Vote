@@ -1,5 +1,4 @@
 import type {
-  AuditCategory,
   AuditEntry,
   Election,
   ElectionStatus,
@@ -159,7 +158,6 @@ function seedState(): MockState {
     audits: [
       {
         id: "audit-1",
-        category: "lifecycle",
         action: "Membuka periode",
         actor: ACTOR_LABEL,
         target: open.name,
@@ -168,7 +166,6 @@ function seedState(): MockState {
       },
       {
         id: "audit-2",
-        category: "staff",
         action: "Menambahkan Validator",
         actor: ACTOR_LABEL,
         target: "validator1@kmk.itera.ac.id",
@@ -176,7 +173,6 @@ function seedState(): MockState {
       },
       {
         id: "audit-3",
-        category: "config",
         action: "Menambahkan jabatan",
         actor: ACTOR_LABEL,
         target: "Ketua Umum",
@@ -185,7 +181,6 @@ function seedState(): MockState {
       },
       {
         id: "audit-4",
-        category: "export",
         action: "Mengekspor CSV hasil agregat",
         actor: ACTOR_LABEL,
         target: closed.name,
@@ -194,7 +189,6 @@ function seedState(): MockState {
       },
       {
         id: "audit-5",
-        category: "lifecycle",
         action: "Mengunci periode",
         actor: ACTOR_LABEL,
         target: locked.name,
@@ -316,7 +310,7 @@ export function createElection(name: string, academicYear: string): Election {
     positions: [],
   };
   state.elections.unshift(election);
-  addAudit("config", "Membuat periode", cleanName, election.id);
+  addAudit("Membuat periode", cleanName, election.id);
   return election;
 }
 
@@ -335,7 +329,7 @@ export function updateElection(
 
   election.name = cleanName;
   election.academicYear = cleanYear;
-  addAudit("config", "Mengubah periode", cleanName, id);
+  addAudit("Mengubah periode", cleanName, id);
   return election;
 }
 
@@ -361,7 +355,7 @@ export function transitionElection(id: string, status: ElectionStatus): Election
         voted: 0,
       };
     }
-    addAudit("lifecycle", "Membuka periode", election.name, id);
+    addAudit("Membuka periode", election.name, id);
   } else if (status === "CLOSED") {
     election.closedAt = stamp;
     election.closedBy = ACTOR_LABEL;
@@ -389,11 +383,11 @@ export function transitionElection(id: string, status: ElectionStatus): Election
             })),
         }));
     }
-    addAudit("lifecycle", "Menutup periode", election.name, id);
+    addAudit("Menutup periode", election.name, id);
   } else if (status === "LOCKED") {
     election.lockedAt = stamp;
     election.lockedBy = ACTOR_LABEL;
-    addAudit("lifecycle", "Mengunci periode", election.name, id);
+    addAudit("Mengunci periode", election.name, id);
   }
 
   return election;
@@ -432,7 +426,7 @@ export function addPosition(
     candidates: [],
   });
   election.positions = sortPositions(election.positions);
-  addAudit("config", "Menambahkan jabatan", cleanName, electionId);
+  addAudit("Menambahkan jabatan", cleanName, electionId);
   return election;
 }
 
@@ -457,7 +451,7 @@ export function updatePosition(
     position.isActive = isActive;
   }
   election.positions = sortPositions(election.positions);
-  addAudit("config", "Mengubah jabatan", cleanName, electionId);
+  addAudit("Mengubah jabatan", cleanName, electionId);
   return election;
 }
 
@@ -471,7 +465,7 @@ export function deletePosition(electionId: string, positionId: string): Election
 
   const deletedName = position.name;
   election.positions = election.positions.filter((item) => item.id !== positionId);
-  addAudit("config", "Menghapus jabatan", deletedName, electionId);
+  addAudit("Menghapus jabatan", deletedName, electionId);
   return election;
 }
 
@@ -530,7 +524,7 @@ export function addCandidate(
     photoPath: input.photoPath,
     isActive: input.isActive ?? true,
   });
-  addAudit("config", "Menambahkan kandidat", input.name.trim(), electionId);
+  addAudit("Menambahkan kandidat", input.name.trim(), electionId);
   return election;
 }
 
@@ -561,7 +555,7 @@ export function updateCandidate(
   if (input.isActive !== undefined) {
     candidate.isActive = input.isActive;
   }
-  addAudit("config", "Mengubah kandidat", candidate.name, electionId);
+  addAudit("Mengubah kandidat", candidate.name, electionId);
   return election;
 }
 
@@ -580,7 +574,7 @@ export function deleteCandidate(
 
   const deletedName = candidate.name;
   position.candidates = position.candidates.filter((item) => item.id !== candidateId);
-  addAudit("config", "Menghapus kandidat", deletedName, electionId);
+  addAudit("Menghapus kandidat", deletedName, electionId);
   return election;
 }
 
@@ -592,7 +586,6 @@ export function toggleStaff(id: string): StaffMember {
   }
   staff.isActive = !staff.isActive;
   addAudit(
-    "staff",
     staff.isActive ? "Mengaktifkan Validator" : "Menonaktifkan Validator",
     staff.email,
   );
@@ -612,7 +605,7 @@ export function addStaff(email: string): StaffMember {
     isActive: true,
   };
   state.staff.push(staff);
-  addAudit("staff", "Menambahkan Validator", normalized);
+  addAudit("Menambahkan Validator", normalized);
   return staff;
 }
 
@@ -628,7 +621,7 @@ export function recordExportAudit(
     kind === "hasil"
       ? "Mengekspor CSV hasil agregat"
       : "Mengekspor CSV partisipasi";
-  addAudit("export", action, election.name, electionId);
+  addAudit(action, election.name, electionId);
 }
 
 function requireElection(id: string): Election {
@@ -638,14 +631,12 @@ function requireElection(id: string): Election {
 }
 
 function addAudit(
-  category: AuditCategory,
   action: string,
   target: string,
   electionId?: string,
 ): void {
   getState().audits.unshift({
     id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    category,
     action,
     target,
     electionId,

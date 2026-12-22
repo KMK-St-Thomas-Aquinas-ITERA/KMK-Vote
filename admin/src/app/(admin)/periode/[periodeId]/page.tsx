@@ -34,7 +34,7 @@ export default async function PeriodDetailPage({
 
   return (
     <div className="grid-2">
-      <Card>
+      <Card className="card-stretch">
         <h2>Ringkasan periode</h2>
         <p className="muted" style={{ marginTop: 6 }}>
           Data setiap periode terisolasi menggunakan{" "}
@@ -80,7 +80,7 @@ export default async function PeriodDetailPage({
         </dl>
 
         {isDraft && (
-          <div style={{ marginTop: 18 }}>
+          <div className="card-footer">
             <ButtonLink
               href={routes.periode.ubah(election.id)}
               variant="secondary"
@@ -93,72 +93,76 @@ export default async function PeriodDetailPage({
         )}
       </Card>
 
-      <Card>
+      <Card className="card-stretch">
         <h2>
           {isDraft ? "Kesiapan membuka pemilu" : "Status konfigurasi & akses"}
         </h2>
 
         {!isDraft ? (
-          <div style={{ marginTop: 16 }}>
-            <Banner
-              tone={election.status === "LOCKED" ? "info" : "success"}
-              icon={
-                election.status === "LOCKED" ? (
-                  <LockKeyhole size={16} aria-hidden="true" />
-                ) : (
-                  <Check size={16} aria-hidden="true" />
-                )
-              }
-            >
-              {election.status === "OPEN" &&
-                "Konfigurasi jabatan, kandidat, dan foto telah dibekukan selama periode OPEN. Admin hanya dapat melihat statistik partisipasi."}
-              {election.status === "CLOSED" &&
-                "Voting dan validasi baru telah dihentikan. Rekapitulasi hasil agregat dan ekspor CSV kini tersedia."}
-              {election.status === "LOCKED" &&
-                "Periode telah dikunci sebagai arsip historis. Data hanya dapat dibaca dan diekspor melalui operasi normal."}
-            </Banner>
+          <>
+            <div style={{ marginTop: 16 }}>
+              <Banner
+                tone={election.status === "LOCKED" ? "info" : "success"}
+                icon={
+                  election.status === "LOCKED" ? (
+                    <LockKeyhole size={16} aria-hidden="true" />
+                  ) : (
+                    <Check size={16} aria-hidden="true" />
+                  )
+                }
+              >
+                {election.status === "OPEN" &&
+                  "Konfigurasi jabatan, kandidat, dan foto telah dibekukan selama periode OPEN. Admin hanya dapat melihat statistik partisipasi."}
+                {election.status === "CLOSED" &&
+                  "Voting dan validasi baru telah dihentikan. Rekapitulasi hasil agregat dan ekspor CSV kini tersedia."}
+                {election.status === "LOCKED" &&
+                  "Periode telah dikunci sebagai arsip historis. Data hanya dapat dibaca dan diekspor melalui operasi normal."}
+              </Banner>
+            </div>
 
-            <div className="heading-actions">
-              {election.status === "OPEN" && (
-                <ButtonLink
-                  href={routes.periode.statistik(election.id)}
-                  variant="secondary"
-                  size="sm"
-                >
-                  <span>Buka statistik partisipasi</span>
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </ButtonLink>
-              )}
-              {election.status === "CLOSED" && (
-                <>
+            <div className="card-footer">
+              <div className="heading-actions">
+                {election.status === "OPEN" && (
                   <ButtonLink
-                    href={routes.periode.rekap(election.id)}
-                    size="sm"
-                  >
-                    <span>Lihat rekapitulasi</span>
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                  </ButtonLink>
-                  <ButtonLink
-                    href={routes.periode.ekspor(election.id)}
+                    href={routes.periode.statistik(election.id)}
                     variant="secondary"
                     size="sm"
                   >
-                    <span>Ekspor CSV</span>
+                    <span>Buka statistik partisipasi</span>
+                    <ArrowUpRight size={14} aria-hidden="true" />
                   </ButtonLink>
-                </>
-              )}
-              {election.status === "LOCKED" && (
-                <ButtonLink
-                  href={routes.periode.arsip(election.id)}
-                  variant="secondary"
-                  size="sm"
-                >
-                  <span>Buka arsip</span>
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </ButtonLink>
-              )}
+                )}
+                {election.status === "CLOSED" && (
+                  <>
+                    <ButtonLink
+                      href={routes.periode.rekap(election.id)}
+                      size="sm"
+                    >
+                      <span>Lihat rekapitulasi</span>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </ButtonLink>
+                    <ButtonLink
+                      href={routes.periode.ekspor(election.id)}
+                      variant="secondary"
+                      size="sm"
+                    >
+                      <span>Ekspor CSV</span>
+                    </ButtonLink>
+                  </>
+                )}
+                {election.status === "LOCKED" && (
+                  <ButtonLink
+                    href={routes.periode.arsip(election.id)}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    <span>Buka arsip</span>
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </ButtonLink>
+                )}
+              </div>
             </div>
-          </div>
+          </>
         ) : (
           <>
             <div className="checklist">
@@ -184,10 +188,7 @@ export default async function PeriodDetailPage({
               ))}
             </div>
 
-            <div
-              className="heading-actions"
-              style={{ marginTop: 18, justifyContent: "space-between" }}
-            >
+            <div className="card-footer">
               <span
                 className={allReady ? "badge badge-open" : "badge badge-warning"}
               >

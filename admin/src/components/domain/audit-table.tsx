@@ -2,17 +2,31 @@
 
 import { useMemo, useState } from "react";
 import { RotateCcw, Search } from "lucide-react";
-import type { AuditCategory, AuditEntry } from "@/lib/domain/types";
-import { Badge, Button, Select, Table } from "@/components/ui";
+import type { AuditEntry } from "@/lib/domain/types";
+import { Button, Select, Table } from "@/components/ui";
 
 const PAGE_SIZE = 10;
 
-const categoryMeta: Record<AuditCategory, { label: string; status: string }> = {
-  lifecycle: { label: "Lifecycle", status: "closed" },
-  config: { label: "Konfigurasi", status: "info" },
-  staff: { label: "Staf", status: "open" },
-  export: { label: "Ekspor", status: "locked" },
-};
+type ActionGroup = "lifecycle" | "config" | "staff" | "export";
+
+function deriveActionGroup(action: string): ActionGroup {
+  const normalized = action.toLowerCase();
+  if (
+    normalized.includes("membuka") ||
+    normalized.includes("menutup") ||
+    normalized.includes("mengunci") ||
+    normalized.includes("status")
+  ) {
+    return "lifecycle";
+  }
+  if (normalized.includes("validator") || normalized.includes("staf")) {
+    return "staff";
+  }
+  if (normalized.includes("ekspor") || normalized.includes("csv")) {
+    return "export";
+  }
+  return "config";
+}
 
 export function AuditTable({
   audits,
@@ -23,7 +37,7 @@ export function AuditTable({
 }) {
   const [query, setQuery] = useState("");
   const [actorFilter, setActorFilter] = useState("ALL");
-  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [actionGroupFilter, setActionGroupFilter] = useState("ALL");
   const [page, setPage] = useState(1);
 
   const actors = useMemo(() => {
@@ -37,17 +51,18 @@ export function AuditTable({
         ? (electionNames[entry.electionId] ?? entry.electionId)
         : "Global";
       const matchesActor = actorFilter === "ALL" || entry.actor === actorFilter;
-      const matchesCategory =
-        categoryFilter === "ALL" || entry.category === categoryFilter;
+      const matchesGroup =
+        actionGroupFilter === "ALL" ||
+        deriveActionGroup(entry.action) === actionGroupFilter;
       const matchesQuery =
         !q ||
         entry.action.toLowerCase().includes(q) ||
         entry.target.toLowerCase().includes(q) ||
         entry.actor.toLowerCase().includes(q) ||
         electionLabel.toLowerCase().includes(q);
-      return matchesActor && matchesCategory && matchesQuery;
+      return matchesActor && matchesGroup && matchesQuery;
     });
-  }, [audits, electionNames, query, actorFilter, categoryFilter]);
+  }, [audits, electionNames, query, actorFilter, actionGroupFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -58,12 +73,12 @@ export function AuditTable({
   const hasActiveFilter =
     query.trim().length > 0 ||
     actorFilter !== "ALL" ||
-    categoryFilter !== "ALL";
+    actionGroupFilter !== "ALL";
 
   function resetFilters() {
     setQuery("");
     setActorFilter("ALL");
-    setCategoryFilter("ALL");
+    setActionGroupFilter("ALL");
     setPage(1);
   }
 
@@ -110,15 +125,15 @@ export function AuditTable({
         </Select>
 
         <Select
-          label="Kategori"
-          id="audit-category-filter"
-          value={categoryFilter}
+          label="Jenis aksi"
+          id="audit-action-group-filter"
+          value={actionGroupFilter}
           onChange={(event) => {
-            setCategoryFilter(event.target.value);
+            setActionGroupFilter(event.target.value);
             setPage(1);
           }}
         >
-          <option value="ALL">Semua kategori</option>
+          <option value="ALL">Semua aksi</option>
           <option value="lifecycle">Lifecycle</option>
           <option value="config">Konfigurasi</option>
           <option value="staff">Staf / Validator</option>
@@ -137,7 +152,6 @@ export function AuditTable({
         <thead>
           <tr>
             <th>Waktu</th>
-            <th>Kategori</th>
             <th>Aksi</th>
             <th>Aktor</th>
             <th>Target</th>
@@ -147,7 +161,7 @@ export function AuditTable({
         <tbody>
           {pageItems.length === 0 ? (
             <tr>
-              <td colSpan={6} className="cell-empty">
+              <td colSpan={5} className="cell-empty">
                 {hasActiveFilter
                   ? "Tidak ada entri audit yang cocok dengan filter."
                   : "Belum ada aktivitas audit yang tercatat."}
@@ -155,7 +169,6 @@ export function AuditTable({
             </tr>
           ) : (
             pageItems.map((audit) => {
-              const meta = categoryMeta[audit.category];
               const periodLabel = audit.electionId
                 ? (electionNames[audit.electionId] ?? audit.electionId)
                 : "Global";
@@ -164,10 +177,7 @@ export function AuditTable({
                   <td className="tabular-nums" style={{ whiteSpace: "nowrap" }}>
                     {audit.createdAt}
                   </td>
-                  <td>
-                    <Badge status={meta.status}>{meta.label}</Badge>
-                  </td>
-                  <td className="cell-primary">{audit.action}</td>
+                  <td>{audit.action}</td>
                   <td>{audit.actor}</td>
                   <td>{audit.target}</td>
                   <td>

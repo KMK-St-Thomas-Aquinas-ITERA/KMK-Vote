@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import {
   useId,
   type ButtonHTMLAttributes,
@@ -243,16 +244,19 @@ export function Select({
           )}
         </label>
       )}
-      <select
-        id={inputId}
-        required={required}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className={`input select ${error ? "input-error" : ""} ${className}`.trim()}
-        {...props}
-      >
-        {children}
-      </select>
+      <div className="select-wrap">
+        <select
+          id={inputId}
+          required={required}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={`input select ${error ? "input-error" : ""} ${className}`.trim()}
+          {...props}
+        >
+          {children}
+        </select>
+        <ChevronDown size={16} className="select-icon" aria-hidden="true" />
+      </div>
       {hint && (
         <span id={hintId} className="field-hint">
           {hint}

@@ -112,9 +112,15 @@ export function ValidatorTable({ staff }: { staff: StaffMember[] }) {
         <thead>
           <tr>
             <th>Email</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th className="cell-actions">Aksi</th>
+            <th className="cell-center" style={{ width: 160 }}>
+              Role
+            </th>
+            <th className="cell-center" style={{ width: 160 }}>
+              Status
+            </th>
+            <th className="cell-center" style={{ width: 160 }}>
+              Aksi
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -134,18 +140,19 @@ export function ValidatorTable({ staff }: { staff: StaffMember[] }) {
                   <td>
                     <span className="cell-primary">{member.email}</span>
                   </td>
-                  <td>
+                  <td className="cell-center">
                     <Badge status="info">VALIDATOR</Badge>
                   </td>
-                  <td>
+                  <td className="cell-center">
                     <Badge status={member.isActive ? "active" : "inactive"}>
                       {member.isActive ? "Aktif" : "Nonaktif"}
                     </Badge>
                   </td>
-                  <td className="cell-actions">
+                  <td className="cell-center">
                     <Button
                       variant={member.isActive ? "danger" : "secondary"}
                       size="sm"
+                      className="validator-action-btn"
                       disabled={busy}
                       onClick={() => handleToggle(member.id)}
                     >
