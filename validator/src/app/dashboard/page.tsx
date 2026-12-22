@@ -4,6 +4,7 @@ import {
   ParticipantsTable,
   type ParticipantRecord,
 } from "./participants-table";
+import { localDemoParticipants } from "./demo-data";
 
 export const metadata: Metadata = {
   title: "Daftar Partisipan | Web Validating",
@@ -24,7 +25,17 @@ const statusFilters = [
   "Sudah Memilih (VOTED)",
 ];
 
-const participants: ParticipantRecord[] = [];
+const isLocalDemo = process.env.NODE_ENV === "development";
+const participants: ParticipantRecord[] = isLocalDemo
+  ? localDemoParticipants
+  : [];
+
+const summaryValues = [
+  participants.length,
+  participants.filter((participant) => participant.status === "PENDING").length,
+  participants.filter((participant) => participant.status === "VALIDATED").length,
+  participants.filter((participant) => participant.status === "VOTED").length,
+];
 
 export default function DashboardPage() {
   return (
@@ -35,8 +46,9 @@ export default function DashboardPage() {
             02 / Dashboard daftar partisipan
           </h1>
           <p className="mt-1 text-[10px] leading-4 text-[#737373]">
-            Dashboard validasi identitas. Dataset, pencarian, filter, dan
-            pagination akan diaktifkan setelah data asli tersedia.
+            {isLocalDemo
+              ? "Data contoh sintetis untuk pratinjau lokal; tidak terhubung atau tersimpan ke backend."
+              : "Dashboard validasi identitas. Data partisipan akan tampil setelah dataset asli tersedia."}
           </p>
         </div>
         <div aria-hidden className="h-[9px] bg-[#292929]" />
@@ -61,7 +73,9 @@ export default function DashboardPage() {
             <p className="text-[7px] uppercase tracking-wide text-[#777]">
               Periode aktif
             </p>
-            <p className="text-[9px] font-medium">Belum ditentukan</p>
+            <p className="text-[9px] font-medium">
+              {isLocalDemo ? "Simulasi Lokal · OPEN" : "Belum ditentukan"}
+            </p>
           </div>
 
           <p className="flex items-center gap-1.5 text-[9px] text-[#666]">
@@ -126,19 +140,23 @@ export default function DashboardPage() {
             aria-label="Ringkasan partisipan"
             className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
           >
-            {summaryLabels.map((label) => (
+            {summaryLabels.map((label, index) => (
               <div
                 key={label}
                 className="min-h-[70px] border border-[#d5d5d5] px-2.5 py-2"
               >
                 <p className="text-[9px]">{label}</p>
                 <p
-                  aria-label={`${label}: belum ada data`}
-                  className="mt-0.5 text-[18px] font-semibold leading-6 text-[#888]"
+                  aria-label={`${label}: ${
+                    isLocalDemo ? summaryValues[index] : "belum ada data"
+                  }`}
+                  className="mt-0.5 text-[18px] font-semibold leading-6"
                 >
-                  —
+                  {isLocalDemo ? summaryValues[index] : "—"}
                 </p>
-                <p className="text-[7px] text-[#888]">Menunggu dataset</p>
+                <p className="text-[7px] text-[#888]">
+                  {isLocalDemo ? "Data demo lokal" : "Menunggu dataset"}
+                </p>
               </div>
             ))}
           </section>
@@ -194,9 +212,13 @@ export default function DashboardPage() {
           <ParticipantsTable participants={participants} />
 
           <div className="mt-2 flex items-center justify-between text-[8px] text-[#777]">
-            <p>Menunggu dataset partisipan</p>
+            <p>
+              {isLocalDemo
+                ? `Menampilkan ${participants.length} data demo lokal`
+                : "Menunggu dataset partisipan"}
+            </p>
             <div className="flex items-center gap-2">
-              <span>— / —</span>
+              <span>{isLocalDemo ? "1 / 1" : "— / —"}</span>
               <button
                 type="button"
                 disabled
