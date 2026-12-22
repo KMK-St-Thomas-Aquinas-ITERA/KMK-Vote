@@ -18,13 +18,6 @@ const summaryLabels = [
   "Sudah Memilih",
 ];
 
-const statusFilters = [
-  "Semua",
-  "Belum Diverifikasi (PENDING)",
-  "Tervalidasi (VALIDATED · belum memilih)",
-  "Sudah Memilih (VOTED)",
-];
-
 const isLocalDemo = process.env.NODE_ENV === "development";
 const participants: ParticipantRecord[] = isLocalDemo
   ? localDemoParticipants
@@ -126,19 +119,18 @@ export default function DashboardPage() {
         </aside>
 
         <main className="min-w-0 flex-1 px-3 py-4 md:px-[18px] md:py-4">
-          <div className="mb-3">
+          <div className="mb-3 flex items-start justify-between gap-3">
             <h2 className="text-[16px] font-semibold leading-6">
-              Daftar Partisipan
+              Daftar Partisipan / Detail
             </h2>
-            <p className="mt-0.5 text-[9px] leading-4 text-[#777]">
-              Daftar persisten untuk validasi identitas, bukan antrean atau
-              daftar hadir.
+            <p className="pt-1 text-right text-[8px] text-[#777]">
+              Periode {isLocalDemo ? "Simulasi Lokal" : "belum ditentukan"}
             </p>
           </div>
 
           <section
             aria-label="Ringkasan partisipan"
-            className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4"
           >
             {summaryLabels.map((label, index) => (
               <div
@@ -161,82 +153,7 @@ export default function DashboardPage() {
             ))}
           </section>
 
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_150px]">
-            <label className="sr-only" htmlFor="participant-search">
-              Cari partisipan
-            </label>
-            <input
-              id="participant-search"
-              type="search"
-              disabled
-              placeholder="Cari email, NIM, atau nama tampilan"
-              className="h-[30px] min-w-0 border border-[#d5d5d5] bg-white px-2 text-[9px] disabled:cursor-not-allowed disabled:bg-[#fafafa] disabled:text-[#777]"
-            />
-            <label className="sr-only" htmlFor="participant-sort">
-              Urutkan partisipan
-            </label>
-            <select
-              id="participant-sort"
-              disabled
-              defaultValue=""
-              className="h-[30px] border border-[#d5d5d5] bg-white px-2 text-[9px] disabled:cursor-not-allowed disabled:bg-[#fafafa] disabled:text-[#777]"
-            >
-              <option value="">Urutkan berdasarkan</option>
-              <option value="nim">NIM</option>
-              <option value="name">Nama</option>
-              <option value="email">Email</option>
-            </select>
-          </div>
-
-          <div
-            aria-label="Filter status"
-            className="mt-1.5 flex flex-wrap gap-1"
-          >
-            {statusFilters.map((filter, index) => (
-              <button
-                key={filter}
-                type="button"
-                disabled
-                aria-pressed={index === 0}
-                className={`min-h-[25px] cursor-not-allowed border px-2 text-[8px] font-medium disabled:opacity-70 ${
-                  index === 0
-                    ? "border-[#202020] bg-[#202020] text-white"
-                    : "border-[#aaa] bg-white text-[#333]"
-                }`}
-              >
-                {filter}
-              </button>
-            ))}
-          </div>
-
           <ParticipantsTable participants={participants} />
-
-          <div className="mt-2 flex items-center justify-between text-[8px] text-[#777]">
-            <p>
-              {isLocalDemo
-                ? `Menampilkan ${participants.length} data demo lokal`
-                : "Menunggu dataset partisipan"}
-            </p>
-            <div className="flex items-center gap-2">
-              <span>{isLocalDemo ? "1 / 1" : "— / —"}</span>
-              <button
-                type="button"
-                disabled
-                aria-label="Halaman sebelumnya"
-                className="size-[25px] cursor-not-allowed border border-[#ddd] text-[#888] disabled:opacity-60"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                disabled
-                aria-label="Halaman selanjutnya"
-                className="size-[25px] cursor-not-allowed border border-[#ddd] text-[#888] disabled:opacity-60"
-              >
-                ›
-              </button>
-            </div>
-          </div>
         </main>
       </div>
     </div>

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 type ParticipantStatus = "PENDING" | "VALIDATED" | "VOTED";
 type ElectionStatus = "DRAFT" | "OPEN" | "CLOSED" | "LOCKED";
+type ParticipantFilter = "ALL" | ParticipantStatus;
+type ParticipantSort = "nim" | "name";
 
 export type ParticipantRecord = {
   id: string;
@@ -41,6 +43,14 @@ function formatDate(value: string | null) {
   }).format(date);
 }
 
+function getPeriod(participant: ParticipantRecord) {
+  if (!participant.electionName) return "—";
+
+  return `${participant.electionName}${
+    participant.electionStatus ? ` · ${participant.electionStatus}` : ""
+  }`;
+}
+
 function ParticipantDetails({
   participant,
   onClose,
@@ -52,41 +62,15 @@ function ParticipantDetails({
   onRequestVerification: () => void;
   verificationNotice: string | null;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    dialog.showModal();
-    return () => {
-      if (dialog.open) dialog.close();
-    };
-  }, []);
-
-  const period =
-    participant.electionName &&
-    `${participant.electionName}${
-      participant.electionStatus ? ` · ${participant.electionStatus}` : ""
-    }`;
-
   return (
-    <dialog
-      ref={dialogRef}
+    <section
       aria-labelledby="participant-detail-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[604px] overflow-y-auto border border-[#c9c9c9] bg-white p-5 text-[#303030] shadow-xl backdrop:bg-black/40 sm:p-[21px]"
+      className="border border-[#c9c9c9] bg-white p-4 sm:p-[17px]"
     >
       <div className="flex items-start justify-between gap-4">
         <h2
           id="participant-detail-title"
-          className="text-[18px] font-semibold leading-6"
+          className="text-[16px] font-semibold leading-6"
         >
           Detail partisipan
         </h2>
@@ -97,49 +81,49 @@ function ParticipantDetails({
         </span>
       </div>
 
-      <div className="mt-5 flex items-center gap-3">
+      <div className="mt-4 flex items-center gap-2.5">
         <div
           aria-hidden
-          className="flex size-10 shrink-0 items-center justify-center border border-[#c9c9c9] bg-[#ededed] text-[14px] font-semibold"
+          className="flex size-[34px] shrink-0 items-center justify-center border border-[#c9c9c9] bg-[#ededed] text-[13px] font-semibold"
         >
           {participant.name.trim().charAt(0).toUpperCase() || "?"}
         </div>
         <div>
-          <h3 className="text-[18px] font-semibold leading-6">
+          <h3 className="text-[15px] font-semibold leading-5">
             {participant.name}
           </h3>
-          <p className="text-[12px]">NIM {participant.nim}</p>
+          <p className="text-[10px]">NIM {participant.nim}</p>
         </div>
       </div>
 
-      <dl className="mt-5 space-y-3 text-[12px]">
+      <dl className="mt-4 space-y-2.5 text-[10px]">
         <div>
-          <dt className="text-[10px] text-[#777]">Email</dt>
+          <dt className="text-[9px] text-[#777]">Email</dt>
           <dd className="mt-0.5 break-all">{participant.email}</dd>
         </div>
         <div>
-          <dt className="text-[10px] text-[#777]">Periode</dt>
-          <dd className="mt-0.5">{period || "—"}</dd>
+          <dt className="text-[9px] text-[#777]">Periode</dt>
+          <dd className="mt-0.5">{getPeriod(participant)}</dd>
         </div>
         <div>
-          <dt className="text-[10px] text-[#777]">Status memilih</dt>
+          <dt className="text-[9px] text-[#777]">Status memilih</dt>
           <dd className="mt-0.5">
             {participant.votedAt ? "Sudah memilih" : "Belum memilih"}
           </dd>
         </div>
         <div>
-          <dt className="text-[10px] text-[#777]">Waktu verifikasi</dt>
+          <dt className="text-[9px] text-[#777]">Waktu verifikasi</dt>
           <dd className="mt-0.5">{formatDate(participant.validatedAt)}</dd>
         </div>
         <div>
-          <dt className="text-[10px] text-[#777]">Validator</dt>
+          <dt className="text-[9px] text-[#777]">Validator</dt>
           <dd className="mt-0.5">{participant.validatorName || "—"}</dd>
         </div>
       </dl>
 
-      <div className="mt-5 bg-[#f2f2f2] px-4 py-3.5 text-[11px] leading-[1.45]">
+      <div className="mt-4 bg-[#f2f2f2] px-3 py-3 text-[10px] leading-[1.45]">
         <p className="font-semibold">Periksa sebelum memverifikasi</p>
-        <p className="mt-2">
+        <p className="mt-1.5">
           Cocokkan identitas fisik dan kelayakan partisipan sesuai SOP KMK.
           Login tidak membuktikan kehadiran atau keanggotaan.
         </p>
@@ -148,18 +132,17 @@ function ParticipantDetails({
       {verificationNotice && (
         <p
           role="status"
-          className="mt-3 border border-[#d5d5d5] bg-[#f7f7f7] px-3 py-2 text-[10px] leading-4 text-[#555]"
+          className="mt-3 border border-[#d5d5d5] bg-[#f7f7f7] px-3 py-2 text-[9px] leading-4 text-[#555]"
         >
           {verificationNotice}
         </p>
       )}
 
-      <div className="mt-5 flex gap-2.5">
+      <div className="mt-4 flex gap-2">
         <button
           type="button"
-          autoFocus
           onClick={onClose}
-          className="min-h-9 border border-[#333] px-4 text-[11px] font-medium hover:bg-[#f4f4f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
+          className="min-h-8 border border-[#333] px-3 text-[10px] font-medium hover:bg-[#f4f4f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
         >
           Tutup
         </button>
@@ -172,16 +155,16 @@ function ParticipantDetails({
               ? "Verifikasi"
               : "Partisipan sudah diverifikasi"
           }
-          className="min-h-9 flex-1 bg-[#202020] px-4 text-[11px] font-semibold text-white enabled:hover:bg-[#383838] disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-8 flex-1 bg-[#202020] px-3 text-[10px] font-semibold text-white enabled:hover:bg-[#383838] disabled:cursor-not-allowed disabled:opacity-60"
         >
           Verifikasi
         </button>
       </div>
 
-      <p className="mt-4 text-[9px] text-[#777]">
+      <p className="mt-3 text-[8px] text-[#777]">
         Menutup detail tidak mengubah status {participant.status}.
       </p>
-    </dialog>
+    </section>
   );
 }
 
@@ -205,12 +188,6 @@ function VerificationConfirmation({
       if (dialog.open) dialog.close();
     };
   }, []);
-
-  const period =
-    participant.electionName &&
-    `${participant.electionName}${
-      participant.electionStatus ? ` · ${participant.electionStatus}` : ""
-    }`;
 
   return (
     <dialog
@@ -249,7 +226,9 @@ function VerificationConfirmation({
         </div>
         <p className="mt-2 text-[13px]">NIM {participant.nim}</p>
         <p className="mt-3 break-all text-[12px]">{participant.email}</p>
-        <p className="mt-3 text-[14px] font-semibold">{period || "—"}</p>
+        <p className="mt-3 text-[14px] font-semibold">
+          {getPeriod(participant)}
+        </p>
       </section>
 
       <p className="mt-7 text-[14px] font-semibold leading-6">
@@ -289,12 +268,34 @@ export function ParticipantsTable({
 }) {
   const [selectedParticipant, setSelectedParticipant] =
     useState<ParticipantRecord | null>(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<ParticipantFilter>("ALL");
+  const [sort, setSort] = useState<ParticipantSort>("nim");
   const [confirming, setConfirming] = useState(false);
   const [verificationNotice, setVerificationNotice] = useState<string | null>(
     null
   );
+  const normalizedSearch = search.trim().toLocaleLowerCase();
 
-  function openDetails(participant: ParticipantRecord) {
+  const visibleParticipants = participants
+    .filter((participant) => {
+      const matchesSearch =
+        !normalizedSearch ||
+        participant.name.toLocaleLowerCase().includes(normalizedSearch) ||
+        participant.email.toLocaleLowerCase().includes(normalizedSearch) ||
+        participant.nim.includes(normalizedSearch);
+      const matchesFilter =
+        filter === "ALL" || participant.status === filter;
+
+      return matchesSearch && matchesFilter;
+    })
+    .sort((left, right) =>
+      sort === "nim"
+        ? left.nim.localeCompare(right.nim)
+        : left.name.localeCompare(right.name)
+    );
+
+  function selectParticipant(participant: ParticipantRecord) {
     setSelectedParticipant(participant);
     setConfirming(false);
     setVerificationNotice(null);
@@ -308,101 +309,142 @@ export function ParticipantsTable({
 
   return (
     <>
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[680px] border-collapse text-left">
-          <thead>
-            <tr className="h-[26px] border border-[#d5d5d5] bg-[#ededed] text-[8px] font-semibold">
-              <th scope="col" className="px-2">
-                Nama / email
-              </th>
-              <th scope="col" className="px-2">
-                NIM
-              </th>
-              <th scope="col" className="px-2">
-                Status
-              </th>
-              <th scope="col" className="px-2">
-                Waktu verifikasi / Validator
-              </th>
-              <th scope="col" className="px-2">
-                Aksi
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {participants.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={5}
-                  className="h-[110px] border-b border-[#e5e5e5] px-4 text-center text-[10px] text-[#777]"
-                >
-                  Dataset belum tersedia. Daftar partisipan akan muncul di sini
-                  setelah data asli terhubung.
-                </td>
-              </tr>
-            ) : (
-              participants.map((participant) => (
-                <tr
-                  key={participant.id}
-                  onClick={() => openDetails(participant)}
-                  className="h-[40px] cursor-pointer border-b border-[#e5e5e5] text-[9px] hover:bg-[#fafafa] focus-within:bg-[#f7f7f7]"
-                >
-                  <td className="px-2 py-1">
-                    <p className="font-semibold">{participant.name}</p>
-                    <p className="text-[8px] text-[#777]">
-                      {participant.email}
-                    </p>
-                  </td>
-                  <td className="px-2">{participant.nim}</td>
-                  <td className="px-2">
-                    <span
-                      className={`inline-flex border px-1.5 py-0.5 text-[7px] font-semibold ${statusStyles[participant.status]}`}
-                    >
-                      {participant.status}
-                    </span>
-                    {participant.status === "VALIDATED" &&
-                      !participant.votedAt && (
-                        <p className="mt-0.5 text-[7px] text-[#777]">
-                          Belum memilih
-                        </p>
-                      )}
-                  </td>
-                  <td className="px-2 py-1">
-                    <p>{formatDate(participant.validatedAt)}</p>
-                    <p className="text-[8px] text-[#777]">
-                      {participant.validatorName || "—"}
-                    </p>
-                  </td>
-                  <td className="px-2">
+      <div className="mt-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="participant-list-title" className="text-[12px] font-semibold">
+            Daftar Partisipan
+          </h2>
+          <span className="text-[8px] text-[#777]">
+            {participants.length} tercatat
+          </span>
+        </div>
+
+        <label className="sr-only" htmlFor="participant-search">
+          Cari email, NIM, atau nama tampilan
+        </label>
+        <input
+          id="participant-search"
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Cari email, NIM, atau nama tampilan"
+          className="mt-2 h-[30px] w-full border border-[#d5d5d5] bg-white px-2 text-[9px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#202020]"
+        />
+
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="sr-only" htmlFor="participant-filter">
+            Filter status
+          </label>
+          <select
+            id="participant-filter"
+            value={filter}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (
+                value === "ALL" ||
+                value === "PENDING" ||
+                value === "VALIDATED" ||
+                value === "VOTED"
+              ) {
+                setFilter(value);
+              }
+            }}
+            className="h-[28px] min-w-0 border border-[#d5d5d5] bg-white px-2 text-[8px]"
+          >
+            <option value="ALL">Filter: Semua</option>
+            <option value="PENDING">Belum diverifikasi</option>
+            <option value="VALIDATED">Tervalidasi</option>
+            <option value="VOTED">Sudah memilih</option>
+          </select>
+          <label className="sr-only" htmlFor="participant-sort">
+            Urutkan partisipan
+          </label>
+          <select
+            id="participant-sort"
+            value={sort}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (value === "nim" || value === "name") setSort(value);
+            }}
+            className="h-[28px] min-w-0 border border-[#d5d5d5] bg-white px-2 text-[8px]"
+          >
+            <option value="nim">NIM menaik</option>
+            <option value="name">Nama A–Z</option>
+          </select>
+        </div>
+
+        <div
+          className={
+            selectedParticipant
+              ? "mt-3 grid gap-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
+              : "mt-3 grid grid-cols-1"
+          }
+        >
+          <section aria-label="Daftar partisipan" className="min-w-0">
+            <div className="divide-y divide-[#dedede] border border-[#dedede]">
+              {visibleParticipants.length > 0 ? (
+                visibleParticipants.map((participant) => {
+                  const isSelected =
+                    selectedParticipant?.id === participant.id;
+
+                  return (
                     <button
+                      key={participant.id}
                       type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        openDetails(participant);
-                      }}
-                      className="border border-[#777] px-2.5 py-1.5 text-[8px] hover:bg-[#f4f4f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
+                      aria-pressed={isSelected}
+                      onClick={() => selectParticipant(participant)}
+                      className={`flex min-h-[48px] w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition-colors hover:bg-[#f5f5f5] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-[#202020] ${
+                        isSelected ? "bg-[#ededed]" : "bg-white"
+                      }`}
                     >
-                      Lihat Detail
+                      <span className="min-w-0">
+                        <span className="block truncate text-[9px] font-semibold">
+                          {participant.name} · {participant.nim}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[8px] text-[#777]">
+                          {participant.email}
+                        </span>
+                      </span>
+                      <span
+                        className={`shrink-0 border px-1.5 py-1 text-[7px] font-semibold ${statusStyles[participant.status]}`}
+                      >
+                        {participant.status}
+                      </span>
                     </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+                  );
+                })
+              ) : (
+                <p className="px-3 py-8 text-center text-[9px] text-[#777]">
+                  {participants.length === 0
+                    ? "Dataset belum tersedia."
+                    : "Tidak ada partisipan yang sesuai."}
+                </p>
+              )}
+            </div>
+
+            <p className="mt-2 text-[8px] leading-4 text-[#777]">
+              {selectedParticipant
+                ? `${selectedParticipant.name} dipilih. Pencarian dan filter tetap tersimpan saat detail ditutup.`
+                : `${visibleParticipants.length} dari ${participants.length} partisipan`}
+            </p>
+          </section>
+
+          {selectedParticipant && (
+            <div className="min-w-0">
+              <ParticipantDetails
+                participant={selectedParticipant}
+                onClose={closeDetails}
+                onRequestVerification={() => {
+                  setVerificationNotice(null);
+                  setConfirming(true);
+                }}
+                verificationNotice={verificationNotice}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
-      {selectedParticipant && !confirming && (
-        <ParticipantDetails
-          participant={selectedParticipant}
-          onClose={closeDetails}
-          onRequestVerification={() => {
-            setVerificationNotice(null);
-            setConfirming(true);
-          }}
-          verificationNotice={verificationNotice}
-        />
-      )}
       {selectedParticipant && confirming && (
         <VerificationConfirmation
           participant={selectedParticipant}
