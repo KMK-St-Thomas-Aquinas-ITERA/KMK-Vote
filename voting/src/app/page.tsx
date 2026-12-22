@@ -1,69 +1,182 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { CircleCheck, Clock3, LockKeyhole, ShieldCheck, UserCheck, type LucideIcon } from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { Banner, Button, Card, CardTitle, ElectionBadge, PageIntro, Spinner, VoterBadge } from "@/components/ui";
+import { firstName, formatDateTime, formatToday } from "@/lib/voting/format";
+import { useVoter } from "@/lib/voting/use-voter";
+import type { Election, Participant } from "@/lib/voting/types";
+
+export default function BerandaPage() {
+  const { data, error, reloading, reload, logout } = useVoter();
+
+  if (error) {
+    return (
+      <AppShell>
+        <Banner tone="error">{error}</Banner>
+        <Button variant="secondary" onClick={reload} loading={reloading}>
+          Coba lagi
+        </Button>
+      </AppShell>
+    );
+  }
+  if (!data) {
+    return (
+      <AppShell>
+        <Spinner />
+      </AppShell>
+    );
+  }
+
+  const { session, election, participant } = data;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <AppShell status={election?.status} onSignOut={logout}>
+      <PageIntro eyebrow={formatToday()} title={`Selamat datang, ${firstName(session.name)}.`}>
+        {subtitle(election, participant)}
+      </PageIntro>
+
+      {!election || election.status !== "OPEN" || !participant ? (
+        <ElectionClosedCard election={election} participant={participant} onSignOut={logout} />
+      ) : (
+        <>
+          <VoterCard participant={participant} />
+          <NextStep participant={participant} reloading={reloading} onReload={reload} onSignOut={logout} />
+        </>
+      )}
+    </AppShell>
+  );
+}
+
+function subtitle(election: Election | null, participant: Participant | null) {
+  if (!election || election.status !== "OPEN" || !participant) return undefined;
+  return {
+    PENDING: "Satu langkah lagi sebelum memilih.",
+    VALIDATED: "Kamu siap memilih.",
+    VOTED: "Suaramu sudah tercatat.",
+  }[participant.status];
+}
+
+function ElectionClosedCard({
+  election,
+  participant,
+  onSignOut,
+}: {
+  election: Election | null;
+  participant: Participant | null;
+  onSignOut: () => void;
+}) {
+  const notOpened = !election || election.status === "DRAFT";
+  const Icon = notOpened ? Clock3 : LockKeyhole;
+  const votedInClosedPeriod = !notOpened && participant?.status === "VOTED";
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <CardTitle aside={election ? <ElectionBadge status={election.status} /> : <ElectionBadge status="DRAFT" />}>
+        {election ? election.name : "Pemilu KMK"}
+      </CardTitle>
+      <Icon className="size-6 text-brand" strokeWidth={1.5} aria-hidden />
+      <div className="flex flex-col gap-2">
+        <p className="font-serif text-base">{notOpened ? "Pemilu belum dibuka." : "Pemungutan suara telah ditutup."}</p>
+        <p className="text-sm leading-relaxed text-ink-2">
+          {notOpened
+            ? "Belum ada periode pemilihan yang sedang berlangsung. Tunggu pengumuman dari panitia."
+            : votedInClosedPeriod
+              ? "Terima kasih, suaramu sudah tercatat pada periode ini. Hasil diumumkan panitia setelah rekapitulasi."
+              : "Hasil diumumkan panitia setelah rekapitulasi."}
+        </p>
+      </div>
+      {votedInClosedPeriod && participant?.votedAt && (
+        <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+          <p className="text-xs text-ink-2">Tercatat {formatDateTime(participant.votedAt)}</p>
+          <VoterBadge status="VOTED" />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      )}
+      <Button variant="secondary" onClick={onSignOut}>
+        Keluar
+      </Button>
+    </Card>
+  );
+}
+
+function VoterCard({ participant }: { participant: Participant }) {
+  const statusNote =
+    participant.status === "VOTED" && participant.votedAt
+      ? `Tercatat ${formatDateTime(participant.votedAt)}`
+      : participant.status === "VALIDATED" && participant.validatedAt
+        ? `Diverifikasi ${formatDateTime(participant.validatedAt)}`
+        : "Menunggu Validator";
+
+  return (
+    <Card className="flex flex-col gap-1">
+      <CardTitle>Data pemilih</CardTitle>
+      <dl className="mt-2 divide-y divide-line">
+        <Row label="Nama" value={participant.name} />
+        <Row label="Email institusi" value={participant.email} />
+        <Row label="NIM" value={participant.nim} />
+        <Row label="Status pemilih" value={statusNote} aside={<VoterBadge status={participant.status} />} />
+      </dl>
+    </Card>
+  );
+}
+
+function Row({ label, value, aside }: { label: string; value: string; aside?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <dd className="break-all text-sm font-semibold text-ink">{value}</dd>
+        <dt className="text-xs text-ink-2">{label}</dt>
+      </div>
+      {aside}
     </div>
+  );
+}
+
+function NextStep({
+  participant,
+  reloading,
+  onReload,
+  onSignOut,
+}: {
+  participant: Participant;
+  reloading: boolean;
+  onReload: () => void;
+  onSignOut: () => void;
+}) {
+  const content: Record<Participant["status"], [LucideIcon, string, string]> = {
+    PENDING: [UserCheck, "Temui Validator.", "Tunjukkan KTM di meja Validator."],
+    VALIDATED: [CircleCheck, "Saatnya memilih.", "Pilih satu kandidat per jabatan. Suara hanya bisa dikirim sekali."],
+    VOTED: [ShieldCheck, "Suaramu sudah tercatat.", "Pilihanmu rahasia. Hasil diumumkan setelah pemilu ditutup."],
+  };
+  const [Icon, lead, text] = content[participant.status];
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <CardTitle>Langkah berikutnya</CardTitle>
+      <Icon className="size-6 text-brand" strokeWidth={1.5} aria-hidden />
+      <div className="flex flex-col gap-2">
+        <p className="font-serif text-base">{lead}</p>
+        <p className="text-sm leading-relaxed text-ink-2">{text}</p>
+      </div>
+      {participant.status === "VALIDATED" && (
+        <Link
+          href="/surat-suara"
+          className="inline-flex min-h-11 items-center justify-center rounded-control bg-brand px-5 text-sm font-semibold text-surface hover:bg-brand-hover"
+        >
+          Buka surat suara
+        </Link>
+      )}
+      {participant.status === "PENDING" && (
+        <Button variant="secondary" onClick={onReload} loading={reloading}>
+          Muat ulang status
+        </Button>
+      )}
+      {participant.status === "VOTED" && (
+        <Button variant="secondary" onClick={onSignOut}>
+          Keluar
+        </Button>
+      )}
+    </Card>
   );
 }
