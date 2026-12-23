@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { routes } from "@/lib/routes";
+import { updateSession } from "@/utils/supabase/middleware";
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  const response = await updateSession(request);
   const session = request.cookies.get("sora_mock_session")?.value;
   const { pathname } = request.nextUrl;
 
@@ -10,22 +12,28 @@ export function proxy(request: NextRequest) {
     if (session) {
       return NextResponse.redirect(new URL(routes.dashboard, request.url));
     }
-    return NextResponse.next();
+    return response;
   }
 
-  if (!session) {
+  const protectedRoutes = [
+    routes.dashboard,
+    routes.periode.list,
+    routes.validator.list,
+    routes.audit,
+  ];
+  const isProtectedRoute = protectedRoutes.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
+
+  if (!session && isProtectedRoute) {
     return NextResponse.redirect(new URL(routes.login, request.url));
   }
 
-  return NextResponse.next();
+  return response;
 }
 
 export const config = {
   matcher: [
-    "/login",
-    "/dashboard/:path*",
-    "/periode/:path*",
-    "/validator/:path*",
-    "/audit/:path*",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
