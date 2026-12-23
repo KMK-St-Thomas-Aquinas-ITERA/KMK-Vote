@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { sidebarItems } from "@/lib/navigation";
 import { routes } from "@/lib/routes";
 import type { ActiveElectionSummary } from "./admin-shell";
+import { ThemeToggle } from "./theme-toggle";
 
 function resolveContextLabel(pathname: string): string {
   const matched = sidebarItems.find(
@@ -44,22 +45,25 @@ export function Topbar({
         <span className="topbar-context">{contextLabel}</span>
       </div>
 
-      {activeElection ? (
-        <Link
-          href={routes.periode.detail(activeElection.id)}
-          className="topbar-period topbar-period-open"
-          title={`Buka ${activeElection.name}`}
-        >
-          <span className="status-dot status-dot-open" aria-hidden="true" />
-          <span className="topbar-period-name">{activeElection.name}</span>
-          <span className="topbar-period-tag">OPEN</span>
-        </Link>
-      ) : (
-        <span className="topbar-period">
-          <span className="status-dot" aria-hidden="true" />
-          <span>Tidak ada periode OPEN</span>
-        </span>
-      )}
+      <div className="topbar-right">
+        {activeElection ? (
+          <Link
+            href={routes.periode.detail(activeElection.id)}
+            className="topbar-period topbar-period-open"
+            title={`Buka ${activeElection.name}`}
+          >
+            <span className="status-dot status-dot-open" aria-hidden="true" />
+            <span className="topbar-period-name">{activeElection.name}</span>
+            <span className="topbar-period-tag">OPEN</span>
+          </Link>
+        ) : (
+          <span className="topbar-period">
+            <span className="status-dot" aria-hidden="true" />
+            <span>Tidak ada periode OPEN</span>
+          </span>
+        )}
+        <ThemeToggle />
+      </div>
     </header>
   );
 }

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { signInDemo } from "@/lib/auth-actions";
 import { Banner, Button } from "@/components/ui";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 export default function LoginPage() {
   return (
@@ -67,6 +68,9 @@ export default function LoginPage() {
       </section>
 
       <section className="login-access">
+        <div className="login-theme-wrap">
+          <ThemeToggle />
+        </div>
         <div className="login-card">
           <div className="brand login-mobile-brand">
             <span className="brand-mark">
