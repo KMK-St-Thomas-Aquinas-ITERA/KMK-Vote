@@ -32,3 +32,8 @@ pnpm-debug.log*
 # Supabase CLI local temp state
 supabase/.temp/
 
+# Voter data spreadsheets (never commit personal student data)
+*.xlsx
+*.xls
+Data Mhs Katolik*
+
