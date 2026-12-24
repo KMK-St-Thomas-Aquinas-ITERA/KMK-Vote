@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CircleCheck, Clock3, LockKeyhole, ShieldCheck, UserCheck, type LucideIcon } from "lucide-react";
+import { CircleCheck, Clock3, LockKeyhole, ShieldCheck, UserX } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Banner, Button, Card, CardTitle, ElectionBadge, PageIntro, Spinner, VoterBadge } from "@/components/ui";
 import { firstName, formatDateTime, formatToday } from "@/lib/voting/format";
@@ -29,33 +29,88 @@ export default function BerandaPage() {
     );
   }
 
-  const { session, election, participant } = data;
+  const { session, election, participant, inDpt, notInDptNim, notInDptMessage } = data;
+  const greetingName = participant?.fullName || session.name;
 
   return (
     <AppShell status={election?.status} onSignOut={logout}>
-      <PageIntro eyebrow={formatToday()} title={`Selamat datang, ${firstName(session.name)}.`}>
-        {subtitle(election, participant)}
+      <PageIntro eyebrow={formatToday()} title={`Selamat datang, ${firstName(greetingName)}.`}>
+        {subtitle(election, participant, inDpt)}
       </PageIntro>
 
-      {!election || election.status !== "OPEN" || !participant ? (
+      {!election || election.status !== "OPEN" ? (
         <ElectionClosedCard election={election} participant={participant} onSignOut={logout} />
+      ) : !inDpt || !participant ? (
+        <NotInDptCard
+          election={election}
+          nim={notInDptNim ?? null}
+          email={session.email}
+          message={notInDptMessage ?? null}
+          reloading={reloading}
+          onReload={reload}
+          onSignOut={logout}
+        />
       ) : (
         <>
           <VoterCard participant={participant} />
-          <NextStep participant={participant} reloading={reloading} onReload={reload} onSignOut={logout} />
+          <NextStep participant={participant} onSignOut={logout} />
         </>
       )}
     </AppShell>
   );
 }
 
-function subtitle(election: Election | null, participant: Participant | null) {
-  if (!election || election.status !== "OPEN" || !participant) return undefined;
+function subtitle(election: Election | null, participant: Participant | null, inDpt: boolean) {
+  if (!election || election.status !== "OPEN") return undefined;
+  if (!inDpt || !participant) return "NIM kamu belum terdaftar di Daftar Pemilih Tetap.";
   return {
-    PENDING: "Satu langkah lagi sebelum memilih.",
-    VALIDATED: "Kamu siap memilih.",
+    BELUM_MEMILIH: "Kamu terdaftar di DPT dan siap memilih.",
     VOTED: "Suaramu sudah tercatat.",
   }[participant.status];
+}
+
+function NotInDptCard({
+  election,
+  nim,
+  email,
+  message,
+  reloading,
+  onReload,
+  onSignOut,
+}: {
+  election: Election;
+  nim: string | null;
+  email: string;
+  message: string | null;
+  reloading: boolean;
+  onReload: () => void;
+  onSignOut: () => void;
+}) {
+  return (
+    <Card className="flex flex-col gap-4">
+      <CardTitle aside={<ElectionBadge status={election.status} />}>{election.name}</CardTitle>
+      <UserX className="size-6 text-danger" strokeWidth={1.5} aria-hidden />
+      <div className="flex flex-col gap-2">
+        <p className="font-serif text-base">NIM belum terdaftar di DPT.</p>
+        <p className="text-sm leading-relaxed text-ink-2">
+          {message ||
+            "NIM kamu tidak terdaftar sebagai pemilih tetap pada periode ini. Jika kamu anggota KMK, silakan hubungi panitia/Validator untuk verifikasi dan penambahan DPT susulan."}
+        </p>
+      </div>
+      <dl className="divide-y divide-line rounded-control bg-canvas px-4">
+        <Row label="Email institusi" value={email} />
+        {nim && <Row label="NIM terdeteksi" value={nim} />}
+      </dl>
+      <div className="flex flex-col gap-2">
+        <Button onClick={onReload} loading={reloading}>
+          Muat ulang status
+        </Button>
+        <Button variant="secondary" onClick={onSignOut}>
+          Keluar
+        </Button>
+      </div>
+    </Card>
+  );
 }
 
 function ElectionClosedCard({
@@ -104,17 +159,20 @@ function VoterCard({ participant }: { participant: Participant }) {
   const statusNote =
     participant.status === "VOTED" && participant.votedAt
       ? `Tercatat ${formatDateTime(participant.votedAt)}`
-      : participant.status === "VALIDATED" && participant.validatedAt
-        ? `Diverifikasi ${formatDateTime(participant.validatedAt)}`
-        : "Menunggu Validator";
+      : "Terdaftar di DPT";
+
+  const prodiLine = [participant.studyProgram, participant.cohortYear ? `Angkatan ${participant.cohortYear}` : null]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <Card className="flex flex-col gap-1">
       <CardTitle>Data pemilih</CardTitle>
       <dl className="mt-2 divide-y divide-line">
-        <Row label="Nama" value={participant.name} />
-        <Row label="Email institusi" value={participant.email} />
+        <Row label="Nama lengkap" value={participant.fullName} />
         <Row label="NIM" value={participant.nim} />
+        {prodiLine && <Row label="Program studi" value={prodiLine} />}
+        <Row label="Email institusi" value={participant.email} />
         <Row label="Status pemilih" value={statusNote} aside={<VoterBadge status={participant.status} />} />
       </dl>
     </Card>
@@ -135,21 +193,17 @@ function Row({ label, value, aside }: { label: string; value: string; aside?: Re
 
 function NextStep({
   participant,
-  reloading,
-  onReload,
   onSignOut,
 }: {
   participant: Participant;
-  reloading: boolean;
-  onReload: () => void;
   onSignOut: () => void;
 }) {
-  const content: Record<Participant["status"], [LucideIcon, string, string]> = {
-    PENDING: [UserCheck, "Temui Validator.", "Tunjukkan KTM di meja Validator."],
-    VALIDATED: [CircleCheck, "Saatnya memilih.", "Pilih satu kandidat per jabatan. Suara hanya bisa dikirim sekali."],
-    VOTED: [ShieldCheck, "Suaramu sudah tercatat.", "Pilihanmu rahasia. Hasil diumumkan setelah pemilu ditutup."],
-  };
-  const [Icon, lead, text] = content[participant.status];
+  const isVoted = participant.status === "VOTED";
+  const Icon = isVoted ? ShieldCheck : CircleCheck;
+  const lead = isVoted ? "Suaramu sudah tercatat." : "Saatnya memilih.";
+  const text = isVoted
+    ? "Pilihanmu rahasia. Hasil diumumkan setelah pemilu ditutup."
+    : "Pilih satu kandidat per jabatan. Suara hanya bisa dikirim sekali.";
 
   return (
     <Card className="flex flex-col gap-4">
@@ -159,20 +213,14 @@ function NextStep({
         <p className="font-serif text-base">{lead}</p>
         <p className="text-sm leading-relaxed text-ink-2">{text}</p>
       </div>
-      {participant.status === "VALIDATED" && (
+      {!isVoted ? (
         <Link
           href="/surat-suara"
           className="inline-flex min-h-11 items-center justify-center rounded-control bg-brand px-5 text-sm font-semibold text-surface hover:bg-brand-hover"
         >
           Buka surat suara
         </Link>
-      )}
-      {participant.status === "PENDING" && (
-        <Button variant="secondary" onClick={onReload} loading={reloading}>
-          Muat ulang status
-        </Button>
-      )}
-      {participant.status === "VOTED" && (
+      ) : (
         <Button variant="secondary" onClick={onSignOut}>
           Keluar
         </Button>

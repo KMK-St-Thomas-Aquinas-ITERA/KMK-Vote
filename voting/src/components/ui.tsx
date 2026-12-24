@@ -68,8 +68,7 @@ export function ElectionBadge({ status }: { status: ElectionStatus }) {
 }
 
 const voterPill: Record<VoterStatus, [string, string]> = {
-  PENDING: ["BELUM DIVERIFIKASI", "bg-closed-bg text-closed-text"],
-  VALIDATED: ["TERVALIDASI", "bg-open-bg text-open-text"],
+  BELUM_MEMILIH: ["BELUM MEMILIH", "bg-open-bg text-open-text"],
   VOTED: ["SUDAH MEMILIH", "bg-locked-bg text-locked-text"],
 };
 

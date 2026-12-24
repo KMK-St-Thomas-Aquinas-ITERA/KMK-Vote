@@ -25,14 +25,14 @@ export default function SuratSuaraPage() {
   const election = data?.election ?? null;
   const participant = data?.participant ?? null;
 
-  // Gate bilik suara: hanya periode OPEN, partisipan VALIDATED, dan belum memilih.
+  // Gate bilik suara: hanya periode OPEN, terdaftar di DPT, dan belum memilih.
   useEffect(() => {
     if (!data) return;
     if (!election || election.status !== "OPEN") {
       router.replace("/");
       return;
     }
-    if (participant?.status !== "VALIDATED") {
+    if (!data.inDpt || !participant || participant.status !== "BELUM_MEMILIH") {
       router.replace(participant?.status === "VOTED" ? "/selesai" : "/");
       return;
     }

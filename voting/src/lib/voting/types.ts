@@ -1,7 +1,9 @@
 export type ElectionStatus = "DRAFT" | "OPEN" | "CLOSED" | "LOCKED";
 
-// Status tampilan diturunkan dari data partisipasi (PRD VOT-FR-03)
-export type VoterStatus = "PENDING" | "VALIDATED" | "VOTED";
+// Status tampilan diturunkan dari data DPT (PRD v2.0 VOT-FR-03)
+export type VoterStatus = "BELUM_MEMILIH" | "VOTED";
+
+export type DptSource = "IMPORT" | "VALIDATOR_ADDED" | "ADMIN_ADDED";
 
 export type Election = {
   id: string;
@@ -19,11 +21,15 @@ export type Session = {
 export type Participant = {
   id: string;
   electionId: string;
-  name: string;
+  fullName: string;
   email: string;
   nim: string;
+  faculty: string | null;
+  studyProgram: string | null;
+  gender: string | null;
+  cohortYear: number | null;
+  source: DptSource;
   status: VoterStatus;
-  validatedAt: string | null;
   votedAt: string | null;
 };
 
@@ -52,4 +58,7 @@ export type VoterContext = {
   session: Session;
   election: Election | null;
   participant: Participant | null;
+  inDpt: boolean;
+  notInDptNim?: string | null;
+  notInDptMessage?: string | null;
 };
