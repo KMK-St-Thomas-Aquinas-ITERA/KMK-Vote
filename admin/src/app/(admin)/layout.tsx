@@ -1,13 +1,19 @@
 import { Suspense } from "react";
-import { getActiveOpenElection } from "@/lib/data/mock-repository";
+import { requireActiveAdmin } from "@/lib/auth";
+import { getActiveOpenElection } from "@/lib/data/admin-repository";
 import { AdminShell } from "@/components/layout/admin-shell";
 
-function AdminShellLoader({
+async function AdminShellLoader({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const active = getActiveOpenElection();
+  const [admin, active] = await Promise.all([
+    requireActiveAdmin(),
+    getActiveOpenElection(),
+  ]);
+
   return (
     <AdminShell
+      admin={admin}
       activeElection={active ? { id: active.id, name: active.name } : null}
     >
       {children}

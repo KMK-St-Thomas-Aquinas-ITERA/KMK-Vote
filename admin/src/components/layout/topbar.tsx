@@ -14,7 +14,12 @@ function resolveContextLabel(pathname: string): string {
   );
   if (!matched) return "Panel Admin";
   if (pathname === routes.periode.baru) return "Periode / Baru";
-  if (pathname === routes.validator.baru) return "Validator / Tambah";
+  if (pathname === routes.validator.baru) return "Staf & Validator / Tambah";
+  if (pathname.endsWith("/dpt")) return "Periode / DPT";
+  if (pathname.endsWith("/statistik")) return "Periode / Statistik";
+  if (pathname.endsWith("/rekap")) return "Periode / Rekap";
+  if (pathname.endsWith("/ekspor")) return "Periode / Ekspor";
+  if (pathname.endsWith("/arsip")) return "Periode / Arsip";
   if (pathname.startsWith("/periode/") && pathname !== routes.periode.list) {
     return "Periode / Detail";
   }

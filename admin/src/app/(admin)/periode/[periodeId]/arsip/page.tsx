@@ -3,11 +3,15 @@ import {
   Award,
   Clock3,
   LockKeyhole,
-  UserCheck,
+  Percent,
   Users,
   Vote,
 } from "lucide-react";
-import { getElection, getResults, getStats } from "@/lib/data/mock-repository";
+import {
+  getElection,
+  getResults,
+  getStats,
+} from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
 import {
   Badge,
@@ -24,35 +28,31 @@ function formatShare(votes: number, total: number): string {
   return `${((votes / total) * 100).toFixed(1).replace(".", ",")}%`;
 }
 
+function formatTurnout(percent: number): string {
+  return `${percent.toFixed(1).replace(".", ",")}%`;
+}
+
 export default async function ArchivePage({
   params,
 }: {
   params: Promise<{ periodeId: string }>;
 }) {
   const { periodeId } = await params;
-  const election = getElection(periodeId);
+  const election = await getElection(periodeId);
   if (!election) notFound();
   if (election.status !== "LOCKED") {
     redirect(routes.periode.detail(election.id));
   }
 
-  const results = getResults(election.id) ?? [];
-  const stats = getStats(election.id);
-  const resultRows = results.flatMap((result) =>
-    result.candidates.map((candidate) => [
-      result.positionName,
-      candidate.candidateName,
-      candidate.votes,
-    ]),
+  const [results, stats] = await Promise.all([
+    getResults(election.id),
+    getStats(election.id),
+  ]);
+
+  const candidateRowsCount = results.reduce(
+    (sum, pos) => sum + pos.candidates.length,
+    0,
   );
-  const participationRows = stats
-    ? [
-        ["Total partisipan", stats.totalParticipants],
-        ["PENDING", stats.pending],
-        ["VALIDATED belum memilih", stats.validatedNotVoted],
-        ["VOTED", stats.voted],
-      ]
-    : [];
 
   return (
     <>
@@ -61,69 +61,70 @@ export default async function ArchivePage({
         title="Data historis terkunci"
         description={
           election.lockedAt
-            ? `Dikunci pada ${election.lockedAt}${election.lockedBy ? ` oleh ${election.lockedBy}` : ""}. Data hanya dapat dibaca dan diekspor.`
+            ? `Dikunci pada ${election.lockedAt}. Data hanya dapat dibaca dan diekspor.`
             : "Data historis bersifat read-only melalui operasi normal."
         }
         actions={<Badge status="LOCKED">LOCKED</Badge>}
       />
 
       <Banner tone="info" icon={<LockKeyhole size={16} />}>
-        Periode ini sudah dikunci. Mutasi konfigurasi, validasi, dan surat
-        suara tidak diizinkan melalui operasi normal.
+        Periode ini sudah dikunci. Mutasi konfigurasi, DPT, dan surat suara
+        tidak diizinkan melalui operasi normal.
       </Banner>
 
-      {stats && (
-        <>
-          <div className="grid-4">
-            <Card className="stat-card stat-card-brand">
-              <div className="stat-card-head">
-                <span>Total partisipan</span>
-                <span className="stat-icon">
-                  <Users size={18} aria-hidden="true" />
-                </span>
-              </div>
-              <strong className="stat-value">{stats.totalParticipants}</strong>
-              <span className="stat-hint">Akun tercatat (tanpa DPT)</span>
-            </Card>
-            <Card className="stat-card stat-card-amber">
-              <div className="stat-card-head">
-                <span>PENDING</span>
-                <span className="stat-icon stat-icon-warning">
-                  <Clock3 size={18} aria-hidden="true" />
-                </span>
-              </div>
-              <strong className="stat-value">{stats.pending}</strong>
-              <span className="stat-hint">Tidak tervalidasi saat penutupan</span>
-            </Card>
-            <Card className="stat-card stat-card-teal">
-              <div className="stat-card-head">
-                <span>VALIDATED</span>
-                <span className="stat-icon stat-icon-teal">
-                  <UserCheck size={18} aria-hidden="true" />
-                </span>
-              </div>
-              <strong className="stat-value">{stats.validatedNotVoted}</strong>
-              <span className="stat-hint">Tervalidasi, tidak memilih</span>
-            </Card>
-            <Card className="stat-card stat-card-emerald">
-              <div className="stat-card-head">
-                <span>VOTED</span>
-                <span className="stat-icon stat-icon-success">
-                  <Vote size={18} aria-hidden="true" />
-                </span>
-              </div>
-              <strong className="stat-value">{stats.voted}</strong>
-              <span className="stat-hint">Suara berhasil tercatat</span>
-            </Card>
+      <div className="grid-4">
+        <Card className="stat-card stat-card-brand">
+          <div className="stat-card-head">
+            <span>Total DPT</span>
+            <span className="stat-icon">
+              <Users size={18} aria-hidden="true" />
+            </span>
           </div>
+          <strong className="stat-value">{stats.totalDpt}</strong>
+          <span className="stat-hint">
+            Impor: {stats.importCount} · Susulan:{" "}
+            {stats.validatorAddedCount + stats.adminAddedCount}
+          </span>
+        </Card>
+        <Card className="stat-card stat-card-emerald">
+          <div className="stat-card-head">
+            <span>Sudah memilih</span>
+            <span className="stat-icon stat-icon-success">
+              <Vote size={18} aria-hidden="true" />
+            </span>
+          </div>
+          <strong className="stat-value">{stats.votedCount}</strong>
+          <span className="stat-hint">Suara berhasil tercatat</span>
+        </Card>
+        <Card className="stat-card stat-card-amber">
+          <div className="stat-card-head">
+            <span>Belum memilih</span>
+            <span className="stat-icon stat-icon-warning">
+              <Clock3 size={18} aria-hidden="true" />
+            </span>
+          </div>
+          <strong className="stat-value">{stats.unvotedCount}</strong>
+          <span className="stat-hint">Tidak menggunakan hak pilih</span>
+        </Card>
+        <Card className="stat-card stat-card-teal">
+          <div className="stat-card-head">
+            <span>Turnout akhir</span>
+            <span className="stat-icon stat-icon-teal">
+              <Percent size={18} aria-hidden="true" />
+            </span>
+          </div>
+          <strong className="stat-value">
+            {formatTurnout(stats.turnoutPercent)}
+          </strong>
+          <span className="stat-hint">Rasio VOTED / Total DPT</span>
+        </Card>
+      </div>
 
-          <ParticipationBar
-            stats={stats}
-            title="Distribusi akhir partisipan tercatat"
-            className="section-gap"
-          />
-        </>
-      )}
+      <ParticipationBar
+        stats={stats}
+        title="Distribusi akhir partisipasi DPT"
+        className="section-gap"
+      />
 
       <div className="grid-2 section-gap">
         {results.map((result) => {
@@ -192,25 +193,21 @@ export default async function ArchivePage({
       <Card className="section-gap">
         <h2>Unduh arsip</h2>
         <p className="muted" style={{ marginTop: 6 }}>
-          Keluaran CSV tetap terpisah antara hasil agregat dan partisipasi
-          administratif. Setiap pengunduhan tercatat di Audit Log.
+          Keluaran CSV tetap terpisah antara hasil agregat dan partisipasi DPT.
+          Setiap pengunduhan tercatat di Audit Log.
         </p>
         <div className="heading-actions" style={{ marginTop: 18 }}>
           <CsvDownload
             electionId={election.id}
             exportKind="hasil"
-            filename={`${election.id}-hasil.csv`}
-            headers={["Jabatan", "Kandidat", "Suara"]}
-            rows={resultRows}
             label="CSV hasil agregat"
+            disabled={candidateRowsCount === 0}
           />
           <CsvDownload
             electionId={election.id}
             exportKind="partisipasi"
-            filename={`${election.id}-partisipasi.csv`}
-            headers={["Metrik", "Jumlah"]}
-            rows={participationRows}
-            label="CSV partisipasi"
+            label="CSV partisipasi DPT"
+            disabled={stats.totalDpt === 0}
           />
         </div>
       </Card>

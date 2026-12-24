@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getElection } from "@/lib/data/mock-repository";
+import { getElection } from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
 import { Card, PageHeading } from "@/components/ui";
 import { RouteStateNotice } from "@/components/domain/route-state-notice";
@@ -11,7 +11,7 @@ export default async function EditPeriodPage({
   params: Promise<{ periodeId: string }>;
 }) {
   const { periodeId } = await params;
-  const election = getElection(periodeId);
+  const election = await getElection(periodeId);
   if (!election) notFound();
   if (election.status !== "DRAFT") {
     return (

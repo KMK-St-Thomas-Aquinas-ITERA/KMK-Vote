@@ -3,10 +3,10 @@ import {
   ArrowUpRight,
   CalendarDays,
   CalendarRange,
-  ClipboardCheck,
   Clock3,
   Layers,
   LockKeyhole,
+  Percent,
   Plus,
   ScrollText,
   UserCheck,
@@ -19,7 +19,7 @@ import {
   getElections,
   getStaff,
   getStats,
-} from "@/lib/data/mock-repository";
+} from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
 import {
   Badge,
@@ -30,13 +30,21 @@ import {
 } from "@/components/ui";
 import { ParticipationBar } from "@/components/domain/participation-bar";
 
-export default function DashboardPage() {
-  const elections = getElections();
-  const active = getActiveOpenElection();
-  const stats = active ? getStats(active.id) : undefined;
-  const validators = getStaff().filter((member) => member.role === "VALIDATOR");
+function formatTurnout(percent: number): string {
+  return `${percent.toFixed(1).replace(".", ",")}%`;
+}
+
+export default async function DashboardPage() {
+  const [elections, active, staff, audits] = await Promise.all([
+    getElections(),
+    getActiveOpenElection(),
+    getStaff(),
+    getAudits(),
+  ]);
+  const stats = active ? await getStats(active.id) : undefined;
+  const validators = staff.filter((member) => member.role === "VALIDATOR");
   const activeValidators = validators.filter((member) => member.isActive).length;
-  const recentAudits = getAudits().slice(0, 4);
+  const recentAudits = audits.slice(0, 4);
 
   const draftCount = elections.filter((e) => e.status === "DRAFT").length;
   const closedCount = elections.filter((e) => e.status === "CLOSED").length;
@@ -47,7 +55,7 @@ export default function DashboardPage() {
       <PageHeading
         eyebrow="Dashboard"
         title="Ringkasan administrasi"
-        description="Pantau status periode pemilu, kesiapan konfigurasi, dan statistik partisipasi secara ringkas."
+        description="Pantau status periode pemilu, kesiapan konfigurasi, dan tingkat partisipasi (turnout DPT) secara langsung."
         actions={
           <ButtonLink href={routes.periode.baru}>
             <Plus size={16} aria-hidden="true" />
@@ -66,8 +74,8 @@ export default function DashboardPage() {
               </span>
               <h2>{active.name}</h2>
               <p>
-                Pemungutan suara dan verifikasi aktif berjalan. Konfigurasi
-                jabatan, kandidat, dan foto dibekukan.
+                Pemungutan suara DPT otomatis aktif berjalan. Konfigurasi
+                jabatan, kandidat, foto, dan impor awal DPT dibekukan.
               </p>
               <div className="hero-meta-strip">
                 <span className="hero-meta-chip">
@@ -89,6 +97,12 @@ export default function DashboardPage() {
             </div>
             <div className="active-banner-actions">
               <ButtonLink
+                href={routes.periode.dpt(active.id)}
+                variant="hero-ghost"
+              >
+                <span>Kelola DPT</span>
+              </ButtonLink>
+              <ButtonLink
                 href={routes.periode.statistik(active.id)}
                 variant="hero-ghost"
               >
@@ -106,32 +120,32 @@ export default function DashboardPage() {
 
           <div className="grid-4 section-gap">
             <StatCard
-              label="Total partisipan"
-              value={stats.totalParticipants}
-              hint="Akun tercatat pada periode ini (tanpa DPT)"
+              label="Total DPT"
+              value={String(stats.totalDpt)}
+              hint={`Impor: ${stats.importCount} · Susulan: ${stats.validatorAddedCount + stats.adminAddedCount}`}
               accent="brand"
               icon={<Users size={18} aria-hidden="true" />}
             />
             <StatCard
-              label="PENDING"
-              value={stats.pending}
-              hint="Menunggu verifikasi Validator"
+              label="Sudah memilih"
+              value={String(stats.votedCount)}
+              hint="Status VOTED (suara tercatat)"
+              accent="emerald"
+              icon={<Vote size={18} aria-hidden="true" />}
+            />
+            <StatCard
+              label="Belum memilih"
+              value={String(stats.unvotedCount)}
+              hint="Status BELUM_MEMILIH"
               accent="amber"
               icon={<Clock3 size={18} aria-hidden="true" />}
             />
             <StatCard
-              label="VALIDATED"
-              value={stats.validatedNotVoted}
-              hint="Tervalidasi, belum memberikan suara"
+              label="Turnout DPT"
+              value={formatTurnout(stats.turnoutPercent)}
+              hint="Rasio VOTED / Total DPT"
               accent="teal"
-              icon={<ClipboardCheck size={18} aria-hidden="true" />}
-            />
-            <StatCard
-              label="VOTED"
-              value={stats.voted}
-              hint="Sudah berhasil memberikan suara"
-              accent="emerald"
-              icon={<Vote size={18} aria-hidden="true" />}
+              icon={<Percent size={18} aria-hidden="true" />}
             />
           </div>
 
@@ -141,7 +155,7 @@ export default function DashboardPage() {
         <EmptyState
           icon={<CalendarRange size={22} aria-hidden="true" />}
           title="Tidak ada periode berstatus OPEN"
-          description="Buka salah satu periode DRAFT yang sudah siap atau buat periode pemilu baru untuk mulai menerima partisipan."
+          description="Buka salah satu periode DRAFT yang sudah siap atau buat periode pemilu baru untuk mulai pemungutan suara."
           action={
             <div className="heading-actions">
               <ButtonLink href={routes.periode.list} variant="secondary">
@@ -178,7 +192,7 @@ export default function DashboardPage() {
                     <strong>{election.name}</strong>
                     <span>
                       {election.academicYear} · {election.positions.length}{" "}
-                      jabatan
+                      jabatan · {election.dptCount} DPT
                     </span>
                   </div>
                   <Badge status={election.status}>{election.status}</Badge>
@@ -227,7 +241,7 @@ export default function DashboardPage() {
               size="sm"
             >
               <UserCheck size={14} aria-hidden="true" />
-              <span>Kelola Validator</span>
+              <span>Kelola Staf & Validator</span>
             </ButtonLink>
           </div>
         </Card>
@@ -244,7 +258,7 @@ function StatCard({
   accent,
 }: {
   label: string;
-  value: number;
+  value: string;
   hint: string;
   icon: React.ReactNode;
   accent: "brand" | "amber" | "teal" | "emerald";

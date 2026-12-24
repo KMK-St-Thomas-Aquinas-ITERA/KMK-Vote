@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { ArrowUpRight, Award, BarChart3, ShieldCheck } from "lucide-react";
-import { getElection, getResults } from "@/lib/data/mock-repository";
+import { getElection, getResults } from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
 import {
   Badge,
@@ -24,7 +24,7 @@ export default async function ResultsPage({
   params: Promise<{ periodeId: string }>;
 }) {
   const { periodeId } = await params;
-  const election = getElection(periodeId);
+  const election = await getElection(periodeId);
   if (!election) notFound();
   if (election.status === "DRAFT" || election.status === "OPEN") {
     return (
@@ -40,7 +40,7 @@ export default async function ResultsPage({
     redirect(routes.periode.arsip(election.id));
   }
 
-  const results = getResults(election.id) ?? [];
+  const results = await getResults(election.id);
 
   return (
     <>

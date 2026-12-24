@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { ShieldAlert } from "lucide-react";
 import { routes } from "@/lib/routes";
 import { ButtonLink } from "@/components/ui";
+import { DeniedEmailNotice } from "@/components/domain/denied-email-notice";
 
 export default function AccessDeniedPage() {
   return (
@@ -18,6 +20,9 @@ export default function AccessDeniedPage() {
           Akun ini tidak terdaftar sebagai Admin/Main aktif pada daftar akses
           staf SORA KMK.
         </p>
+        <Suspense fallback={null}>
+          <DeniedEmailNotice />
+        </Suspense>
         <div className="heading-actions">
           <ButtonLink href={routes.login} variant="secondary">
             Kembali ke halaman login

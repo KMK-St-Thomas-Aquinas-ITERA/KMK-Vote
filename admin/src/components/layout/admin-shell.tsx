@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import type { AdminSession } from "@/lib/domain/types";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 
@@ -11,9 +12,11 @@ export type ActiveElectionSummary = {
 } | null;
 
 export function AdminShell({
+  admin,
   activeElection,
   children,
 }: Readonly<{
+  admin: AdminSession;
   activeElection: ActiveElectionSummary;
   children: React.ReactNode;
 }>) {
@@ -40,6 +43,7 @@ export function AdminShell({
         onClick={() => setOpenForPath(null)}
       />
       <Sidebar
+        admin={admin}
         isOpen={mobileNavOpen}
         onClose={() => setOpenForPath(null)}
       />

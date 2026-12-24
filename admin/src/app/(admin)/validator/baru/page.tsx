@@ -8,14 +8,14 @@ export default function NewValidatorPage() {
     <>
       <Breadcrumb
         items={[
-          { label: "Validator", href: routes.validator.list },
-          { label: "Tambah Validator" },
+          { label: "Staf & Validator", href: routes.validator.list },
+          { label: "Tambah Staf" },
         ]}
       />
       <PageHeading
         eyebrow="Akses staf"
-        title="Tambah Validator"
-        description="Masukkan email yang akan diizinkan mengakses aplikasi Validating."
+        title="Tambah Staf / Validator"
+        description="Daftarkan email yang diizinkan mengakses panel Admin atau aplikasi Validator (monitoring & DPT susulan)."
       />
       <Card>
         <ValidatorForm />

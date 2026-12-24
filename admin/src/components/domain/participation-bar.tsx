@@ -8,51 +8,43 @@ function formatPct(value: number, total: number): string {
 
 export function ParticipationBar({
   stats,
-  title = "Distribusi status partisipan tercatat",
+  title = "Tingkat partisipasi (turnout DPT)",
   className = "",
 }: {
   stats: ParticipationStats;
   title?: string;
   className?: string;
 }) {
-  const total = stats.totalParticipants;
-  const votedPct = total > 0 ? (stats.voted / total) * 100 : 0;
-  const validatedPct = total > 0 ? (stats.validatedNotVoted / total) * 100 : 0;
-  const pendingPct = total > 0 ? (stats.pending / total) * 100 : 0;
+  const total = stats.totalDpt;
+  const votedPct = total > 0 ? (stats.votedCount / total) * 100 : 0;
+  const unvotedPct = total > 0 ? (stats.unvotedCount / total) * 100 : 0;
 
   return (
     <Card className={`participation-card ${className}`.trim()}>
       <div className="participation-head">
         <h2>{title}</h2>
         <span className="participation-total">
-          Denominator: <strong>{total}</strong> akun tercatat
+          Denominator: <strong>{total}</strong> mahasiswa DPT terdaftar
         </span>
       </div>
 
       <div
         className="participation-track"
         role="img"
-        aria-label={`Distribusi partisipan: ${stats.voted} sudah memilih, ${stats.validatedNotVoted} tervalidasi belum memilih, ${stats.pending} menunggu validasi dari ${total} akun tercatat`}
+        aria-label={`Turnout DPT: ${stats.votedCount} sudah memilih, ${stats.unvotedCount} belum memilih dari ${total} pemilih tetap`}
       >
         {votedPct > 0 && (
           <span
             className="participation-seg participation-seg-voted"
             style={{ width: `${votedPct}%` }}
-            title={`VOTED: ${stats.voted} (${formatPct(stats.voted, total)})`}
+            title={`Sudah memilih (VOTED): ${stats.votedCount} (${formatPct(stats.votedCount, total)})`}
           />
         )}
-        {validatedPct > 0 && (
-          <span
-            className="participation-seg participation-seg-validated"
-            style={{ width: `${validatedPct}%` }}
-            title={`VALIDATED belum memilih: ${stats.validatedNotVoted} (${formatPct(stats.validatedNotVoted, total)})`}
-          />
-        )}
-        {pendingPct > 0 && (
+        {unvotedPct > 0 && (
           <span
             className="participation-seg participation-seg-pending"
-            style={{ width: `${pendingPct}%` }}
-            title={`PENDING: ${stats.pending} (${formatPct(stats.pending, total)})`}
+            style={{ width: `${unvotedPct}%` }}
+            title={`Belum memilih: ${stats.unvotedCount} (${formatPct(stats.unvotedCount, total)})`}
           />
         )}
       </div>
@@ -63,39 +55,38 @@ export function ParticipationBar({
           <div className="legend-meta">
             <span className="legend-label">VOTED (Sudah memilih)</span>
             <span className="legend-value">
-              {stats.voted}
-              <span>({formatPct(stats.voted, total)})</span>
-            </span>
-          </div>
-        </div>
-        <div className="participation-legend-item">
-          <span
-            className="legend-dot legend-dot-validated"
-            aria-hidden="true"
-          />
-          <div className="legend-meta">
-            <span className="legend-label">VALIDATED (Belum memilih)</span>
-            <span className="legend-value">
-              {stats.validatedNotVoted}
-              <span>({formatPct(stats.validatedNotVoted, total)})</span>
+              {stats.votedCount}
+              <span>({formatPct(stats.votedCount, total)})</span>
             </span>
           </div>
         </div>
         <div className="participation-legend-item">
           <span className="legend-dot legend-dot-pending" aria-hidden="true" />
           <div className="legend-meta">
-            <span className="legend-label">PENDING (Menunggu validasi)</span>
+            <span className="legend-label">BELUM_MEMILIH</span>
             <span className="legend-value">
-              {stats.pending}
-              <span>({formatPct(stats.pending, total)})</span>
+              {stats.unvotedCount}
+              <span>({formatPct(stats.unvotedCount, total)})</span>
             </span>
           </div>
         </div>
       </div>
 
+      <div className="dpt-source-strip tabular-nums">
+        <span>
+          DPT Awal (IMPORT): <strong>{stats.importCount}</strong>
+        </span>
+        <span>
+          Susulan Validator: <strong>{stats.validatorAddedCount}</strong>
+        </span>
+        <span>
+          Susulan Admin: <strong>{stats.adminAddedCount}</strong>
+        </span>
+      </div>
+
       <p className="participation-footnote">
-        Persentase dihitung dari total akun tercatat pada periode ini — bukan
-        turnout seluruh anggota KMK (sistem tidak menggunakan DPT).
+        Persentase dihitung langsung dari jumlah pemilih yang telah mengirim
+        suara dibagi total Daftar Pemilih Tetap ({total}) pada periode ini.
       </p>
     </Card>
   );

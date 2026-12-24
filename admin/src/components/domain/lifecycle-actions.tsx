@@ -24,9 +24,9 @@ const copy: Record<
     actionLabel: "Buka pemilu",
     heading: "Buka periode pemilu?",
     description:
-      "Periode akan mulai menerima partisipan dan verifikasi. Konfigurasi jabatan, kandidat, serta foto akan dibekukan.",
+      "Periode akan mulai menerima pemilih DPT otomatis dan penambahan DPT susulan oleh Validator/Admin. Konfigurasi jabatan, kandidat, foto, serta impor massal DPT awal akan dibekukan.",
     notice:
-      "Pastikan tidak ada periode OPEN lain dan setiap jabatan aktif memiliki minimal satu kandidat aktif.",
+      "Pastikan tidak ada periode OPEN lain, setiap jabatan aktif memiliki minimal satu kandidat aktif, dan DPT awal sudah diimpor.",
     tone: "info",
     submitVariant: "primary",
     destructive: false,
@@ -35,7 +35,7 @@ const copy: Record<
     actionLabel: "Tutup pemilu",
     heading: "Tutup periode pemilu?",
     description:
-      "Pengiriman suara dan validasi baru akan langsung dihentikan. Rekap agregat dan ekspor CSV akan dibuka untuk Admin.",
+      "Pengiriman suara dan penambahan DPT susulan akan langsung dihentikan. Rekap agregat dan ekspor CSV akan dibuka untuk Admin.",
     notice:
       "Transisi bersifat satu arah. Periode CLOSED tidak dapat dibuka kembali melalui antarmuka normal.",
     tone: "warning",
@@ -46,7 +46,7 @@ const copy: Record<
     actionLabel: "Kunci periode",
     heading: "Kunci periode sebagai arsip?",
     description:
-      "Seluruh data periode ini akan bersifat read-only melalui operasi normal.",
+      "Seluruh data periode ini (konfigurasi, DPT, dan rekap hasil) akan bersifat read-only melalui operasi normal.",
     notice:
       "Pastikan pemeriksaan akhir hasil dan ekspor laporan sudah selesai sebelum mengunci periode.",
     tone: "warning",

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { LockKeyhole, Pencil, Plus } from "lucide-react";
-import { getElection } from "@/lib/data/mock-repository";
+import { getElection } from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
 import {
   Badge,
@@ -31,7 +31,7 @@ export default async function PositionsPage({
   params: Promise<{ periodeId: string }>;
 }) {
   const { periodeId } = await params;
-  const election = getElection(periodeId);
+  const election = await getElection(periodeId);
   if (!election) notFound();
   const editable = election.status === "DRAFT";
   const sortedPositions = [...election.positions].sort(
@@ -148,8 +148,18 @@ export default async function PositionsPage({
                 <div className="candidate-grid">
                   {position.candidates.map((candidate) => (
                     <div className="candidate-card" key={candidate.id}>
-                      <div className="candidate-photo" aria-hidden="true">
-                        {getInitials(candidate.name)}
+                      <div className="candidate-photo">
+                        {candidate.photoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={candidate.photoUrl}
+                            alt={`Foto ${candidate.name}`}
+                          />
+                        ) : (
+                          <span aria-hidden="true">
+                            {getInitials(candidate.name)}
+                          </span>
+                        )}
                       </div>
                       <div className="candidate-body">
                         <div className="candidate-head">

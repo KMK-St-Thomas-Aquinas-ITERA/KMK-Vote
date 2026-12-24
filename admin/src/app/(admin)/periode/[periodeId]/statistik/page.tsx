@@ -4,15 +4,26 @@ import {
   Check,
   Clock3,
   LockKeyhole,
-  UserCheck,
+  Percent,
   Users,
   Vote,
 } from "lucide-react";
-import { getElection, getStats } from "@/lib/data/mock-repository";
+import { getElection, getStats } from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
-import { Banner, ButtonLink, Card, PageHeading } from "@/components/ui";
+import {
+  Banner,
+  ButtonLink,
+  Card,
+  PageHeading,
+  ProgressBar,
+  Table,
+} from "@/components/ui";
 import { RouteStateNotice } from "@/components/domain/route-state-notice";
 import { ParticipationBar } from "@/components/domain/participation-bar";
+
+function formatTurnout(percent: number): string {
+  return `${percent.toFixed(1).replace(".", ",")}%`;
+}
 
 export default async function StatisticsPage({
   params,
@@ -20,13 +31,13 @@ export default async function StatisticsPage({
   params: Promise<{ periodeId: string }>;
 }) {
   const { periodeId } = await params;
-  const election = getElection(periodeId);
+  const election = await getElection(periodeId);
   if (!election) notFound();
   if (election.status === "DRAFT") {
     return (
       <RouteStateNotice
         title="Periode belum dibuka"
-        description="Statistik partisipasi hanya tersedia setelah periode berstatus OPEN."
+        description="Statistik turnout DPT hanya tersedia setelah periode berstatus OPEN."
         backHref={routes.periode.detail(election.id)}
         backLabel="Kembali ke ringkasan"
       />
@@ -36,26 +47,21 @@ export default async function StatisticsPage({
     redirect(routes.periode.arsip(election.id));
   }
 
-  const stats = getStats(election.id) ?? {
-    totalParticipants: 0,
-    pending: 0,
-    validatedNotVoted: 0,
-    voted: 0,
-  };
+  const stats = await getStats(election.id);
   const isOpen = election.status === "OPEN";
 
   return (
     <>
       <PageHeading
-        eyebrow="Statistik partisipasi"
+        eyebrow="Statistik turnout DPT"
         title={`Partisipasi periode (${election.status})`}
-        description="Empat angka agregat administratif. Sistem tidak menggunakan DPT sehingga tidak menampilkan persentase turnout seluruh anggota."
+        description="Pantau persentase turnout nyata terhadap total Daftar Pemilih Tetap beserta rincian per angkatan, fakultas, dan program studi."
       />
 
       {isOpen ? (
         <Banner tone="warning" icon={<LockKeyhole size={16} />}>
           Perolehan suara per kandidat dikunci selama periode berstatus OPEN.
-          Rekapitulasi baru tersedia setelah periode ditutup.
+          Rekapitulasi suara baru tersedia setelah periode ditutup.
         </Banner>
       ) : (
         <Banner tone="success" icon={<Check size={16} />}>
@@ -67,35 +73,188 @@ export default async function StatisticsPage({
       <div className="grid-4">
         <StatCard
           icon={<Users size={18} aria-hidden="true" />}
-          label="Total partisipan"
-          value={stats.totalParticipants}
-          hint="Akun unik yang tercatat"
+          label="Total DPT"
+          value={String(stats.totalDpt)}
+          hint={`Impor: ${stats.importCount} · Susulan: ${stats.validatorAddedCount + stats.adminAddedCount}`}
           accent="brand"
         />
         <StatCard
+          icon={<Vote size={18} aria-hidden="true" />}
+          label="Sudah memilih"
+          value={String(stats.votedCount)}
+          hint="Suara berhasil tercatat"
+          accent="emerald"
+        />
+        <StatCard
           icon={<Clock3 size={18} aria-hidden="true" />}
-          label="PENDING"
-          value={stats.pending}
-          hint="Belum diverifikasi Validator"
+          label="Belum memilih"
+          value={String(stats.unvotedCount)}
+          hint="Status BELUM_MEMILIH"
           accent="amber"
         />
         <StatCard
-          icon={<UserCheck size={18} aria-hidden="true" />}
-          label="VALIDATED"
-          value={stats.validatedNotVoted}
-          hint="Tervalidasi, belum memilih"
+          icon={<Percent size={18} aria-hidden="true" />}
+          label="Turnout DPT"
+          value={formatTurnout(stats.turnoutPercent)}
+          hint="VOTED dibagi Total DPT"
           accent="teal"
-        />
-        <StatCard
-          icon={<Vote size={18} aria-hidden="true" />}
-          label="VOTED"
-          value={stats.voted}
-          hint="Suara berhasil tercatat"
-          accent="emerald"
         />
       </div>
 
       <ParticipationBar stats={stats} className="section-gap" />
+
+      <div className="grid-2 section-gap">
+        <Card className="breakdown-card">
+          <div className="card-header">
+            <h2>Turnout per Angkatan</h2>
+          </div>
+          <Table label="Turnout per angkatan">
+            <thead>
+              <tr>
+                <th>Angkatan</th>
+                <th className="cell-center">Sudah / Total</th>
+                <th className="cell-center" style={{ width: 90 }}>
+                  Turnout
+                </th>
+                <th style={{ width: 120 }}>Progres</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.byCohort.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="cell-empty">
+                    Belum ada data DPT.
+                  </td>
+                </tr>
+              ) : (
+                stats.byCohort.map((row) => (
+                  <tr key={String(row.cohortYear ?? "unknown")}>
+                    <td className="tabular-nums">
+                      <span className="cell-primary">
+                        {row.cohortYear ?? "Tidak tercantum"}
+                      </span>
+                    </td>
+                    <td className="cell-center tabular-nums">
+                      {row.votedCount} / {row.totalDpt}
+                    </td>
+                    <td className="cell-center tabular-nums">
+                      {formatTurnout(row.turnoutPercent)}
+                    </td>
+                    <td>
+                      <ProgressBar
+                        value={row.votedCount}
+                        max={row.totalDpt}
+                        label={`Turnout angkatan ${row.cohortYear ?? "tidak tercantum"}`}
+                      />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </Table>
+        </Card>
+
+        <Card className="breakdown-card">
+          <div className="card-header">
+            <h2>Turnout per Fakultas</h2>
+          </div>
+          <Table label="Turnout per fakultas">
+            <thead>
+              <tr>
+                <th>Fakultas</th>
+                <th className="cell-center">Sudah / Total</th>
+                <th className="cell-center" style={{ width: 90 }}>
+                  Turnout
+                </th>
+                <th style={{ width: 120 }}>Progres</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.byFaculty.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="cell-empty">
+                    Belum ada data DPT.
+                  </td>
+                </tr>
+              ) : (
+                stats.byFaculty.map((row) => (
+                  <tr key={row.faculty}>
+                    <td>
+                      <span className="cell-primary">{row.faculty}</span>
+                    </td>
+                    <td className="cell-center tabular-nums">
+                      {row.votedCount} / {row.totalDpt}
+                    </td>
+                    <td className="cell-center tabular-nums">
+                      {formatTurnout(row.turnoutPercent)}
+                    </td>
+                    <td>
+                      <ProgressBar
+                        value={row.votedCount}
+                        max={row.totalDpt}
+                        label={`Turnout fakultas ${row.faculty}`}
+                      />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </Table>
+        </Card>
+      </div>
+
+      <Card className="breakdown-card section-gap">
+        <div className="card-header">
+          <h2>Turnout per Program Studi</h2>
+          <span className="muted" style={{ fontSize: 12 }}>
+            Dihitung di server dari daftar DPT periode ini
+          </span>
+        </div>
+        <Table label="Turnout per program studi">
+          <thead>
+            <tr>
+              <th>Program Studi</th>
+              <th>Fakultas</th>
+              <th className="cell-center">Sudah / Total</th>
+              <th className="cell-center" style={{ width: 90 }}>
+                Turnout
+              </th>
+              <th style={{ width: 160 }}>Progres</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stats.byStudyProgram.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="cell-empty">
+                  Belum ada data DPT.
+                </td>
+              </tr>
+            ) : (
+              stats.byStudyProgram.map((row) => (
+                <tr key={`${row.faculty}-${row.studyProgram}`}>
+                  <td>
+                    <span className="cell-primary">{row.studyProgram}</span>
+                  </td>
+                  <td>{row.faculty}</td>
+                  <td className="cell-center tabular-nums">
+                    {row.votedCount} / {row.totalDpt}
+                  </td>
+                  <td className="cell-center tabular-nums">
+                    {formatTurnout(row.turnoutPercent)}
+                  </td>
+                  <td>
+                    <ProgressBar
+                      value={row.votedCount}
+                      max={row.totalDpt}
+                      label={`Turnout prodi ${row.studyProgram}`}
+                    />
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </Table>
+      </Card>
 
       {isOpen ? (
         <Card className="section-gap">
@@ -144,7 +303,7 @@ function StatCard({
 }: {
   icon: React.ReactNode;
   label: string;
-  value: number;
+  value: string;
   hint: string;
   accent: "brand" | "amber" | "teal" | "emerald";
 }) {

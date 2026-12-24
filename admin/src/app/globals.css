@@ -2850,3 +2850,153 @@ dialog.modal-dialog[open]::backdrop {
     padding: 28px 20px;
   }
 }
+
+/* PRD v2.0: Candidate photos, DPT badges, source strip, breakdown & import modal */
+.candidate-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
+
+.badge-import {
+  color: var(--info);
+  background: var(--info-soft);
+  border-color: var(--info-border);
+}
+
+.badge-validator_added {
+  color: var(--warning);
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+}
+
+.badge-admin_added {
+  color: var(--teal);
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+}
+
+.badge-belum_memilih {
+  color: var(--draft);
+  background: var(--draft-soft);
+  border-color: var(--draft-border);
+}
+
+.badge-voted {
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: var(--success-border);
+}
+
+.dpt-source-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.dpt-source-strip strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dpt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.dpt-toolbar .field.search {
+  flex: 1 1 220px;
+  min-width: 200px;
+}
+
+.dpt-toolbar .field:not(.search) {
+  flex: 0 1 140px;
+  min-width: 120px;
+}
+
+.breakdown-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.breakdown-card .card-header {
+  padding: 20px 22px 14px;
+  margin-bottom: 0;
+}
+
+.modal-dialog-wide {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.dpt-dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  border: 1.5px dashed var(--line-strong);
+  background: var(--surface-subtle);
+}
+
+.dpt-dropzone > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+  flex: 1;
+}
+
+.dpt-dropzone strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.dpt-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+}
+
+.dpt-preview-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dpt-preview-stats strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dpt-issue-list {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.dpt-issue-list ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.dpt-issue-list li + li {
+  margin-top: 3px;
+}

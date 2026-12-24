@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getElection } from "@/lib/data/mock-repository";
+import { getElection } from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
 import { Card, PageHeading } from "@/components/ui";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
@@ -12,7 +12,7 @@ export default async function NewCandidatePage({
   params: Promise<{ periodeId: string; jabatanId: string }>;
 }) {
   const { periodeId, jabatanId } = await params;
-  const election = getElection(periodeId);
+  const election = await getElection(periodeId);
   const position = election?.positions.find((item) => item.id === jabatanId);
   if (!election || !position) notFound();
   if (election.status !== "DRAFT") {
@@ -38,7 +38,7 @@ export default async function NewCandidatePage({
       <PageHeading
         eyebrow={`Kandidat · ${position.name}`}
         title="Tambah kandidat"
-        description="Lengkapi identitas, profil, visi, misi, dan program kerja kandidat."
+        description="Lengkapi identitas, foto, profil, visi, misi, dan program kerja kandidat."
       />
       <Card>
         <CandidateForm

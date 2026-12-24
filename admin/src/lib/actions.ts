@@ -3,25 +3,33 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { routes } from "@/lib/routes";
-import { hasMockSession } from "@/lib/mock-session";
+import { assertActiveAdmin } from "@/lib/auth";
 import {
   addCandidate,
+  addDptVoter,
   addPosition,
-  addStaff,
   createElection,
   deleteCandidate,
   deletePosition,
-  recordExportAudit,
-  resetState,
-  toggleStaff,
+  exportParticipantsCsv,
+  exportResultsCsv,
+  importDptBatch,
+  manageStaff,
   transitionElection,
   updateCandidate,
   updateElection,
   updatePosition,
   type CandidateInput,
-} from "@/lib/data/mock-repository";
-import { canEditConfig } from "@/lib/domain/lifecycle";
-import type { ActionState, TransitionResult } from "@/lib/domain/types";
+} from "@/lib/data/admin-repository";
+import type {
+  ActionState,
+  CsvDownloadResult,
+  DptGender,
+  DptImportResult,
+  DptImportRowInput,
+  StaffRole,
+  TransitionResult,
+} from "@/lib/domain/types";
 
 function text(formData: FormData, key: string): string {
   return String(formData.get(key) ?? "").trim();
@@ -47,18 +55,35 @@ function optionalPositiveInt(
   return parsed;
 }
 
+function optionalCohortYear(formData: FormData, key: string): number | null {
+  const raw = text(formData, key);
+  if (!raw) return null;
+  if (!/^[0-9]{4}$/.test(raw)) {
+    throw new Error("Angkatan harus berupa 4 digit tahun (mis. 2024).");
+  }
+  const year = Number(raw);
+  if (year < 2014 || year > 2100) {
+    throw new Error("Angkatan harus berada di antara 2014 dan 2100.");
+  }
+  return year;
+}
+
+function optionalGender(formData: FormData, key: string): DptGender | null {
+  const raw = text(formData, key).toUpperCase();
+  if (!raw) return null;
+  if (raw === "L" || raw === "P") return raw;
+  throw new Error("Jenis kelamin harus L atau P.");
+}
+
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-async function requireSession(): Promise<void> {
-  const authenticated = await hasMockSession();
-  if (!authenticated) {
-    throw new Error("Sesi Admin tidak ditemukan. Silakan masuk kembali.");
-  }
-}
-
-function candidateInput(formData: FormData, includeActive: boolean): CandidateInput {
+function candidateInput(
+  formData: FormData,
+  includeActive: boolean,
+): CandidateInput {
+  const rawPhotoPath = text(formData, "photoPath");
   return {
     name: required(formData, "name", "Nama kandidat"),
     number: optionalPositiveInt(formData, "number", "Nomor urut"),
@@ -66,6 +91,8 @@ function candidateInput(formData: FormData, includeActive: boolean): CandidateIn
     vision: text(formData, "vision"),
     mission: text(formData, "mission"),
     workProgram: text(formData, "workProgram"),
+    photoPath: rawPhotoPath || undefined,
+    removePhoto: formData.get("removePhoto") === "true",
     isActive: includeActive ? formData.get("isActive") === "on" : true,
   };
 }
@@ -76,10 +103,11 @@ export async function createElectionAction(
 ): Promise<ActionState> {
   let createdId: string | undefined;
   try {
-    await requireSession();
-    const election = createElection(
+    const admin = await assertActiveAdmin();
+    const election = await createElection(
       required(formData, "name", "Nama periode"),
       required(formData, "academicYear", "Tahun akademik"),
+      admin.userId,
     );
     createdId = election.id;
   } catch (error) {
@@ -98,8 +126,8 @@ export async function updateElectionAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    await requireSession();
-    updateElection(
+    await assertActiveAdmin();
+    await updateElection(
       id,
       required(formData, "name", "Nama periode"),
       required(formData, "academicYear", "Tahun akademik"),
@@ -120,8 +148,8 @@ export async function transitionElectionAction(
   status: "OPEN" | "CLOSED" | "LOCKED",
 ): Promise<TransitionResult> {
   try {
-    await requireSession();
-    transitionElection(id, status);
+    await assertActiveAdmin();
+    await transitionElection(id, status);
   } catch (error) {
     return {
       ok: false,
@@ -137,35 +165,26 @@ export async function transitionElectionAction(
   return { ok: true };
 }
 
-export async function resetDemoAction(): Promise<TransitionResult> {
-  try {
-    await requireSession();
-    resetState();
-  } catch (error) {
-    return {
-      ok: false,
-      error: errorMessage(error, "Gagal mengatur ulang data demo."),
-    };
-  }
-  revalidatePath("/", "layout");
-  revalidatePath(routes.dashboard);
-  revalidatePath(routes.periode.list);
-  revalidatePath(routes.validator.list);
-  revalidatePath(routes.audit);
-  return { ok: true };
-}
-
 export async function createPositionAction(
   electionId: string,
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    await requireSession();
-    addPosition(
+    const admin = await assertActiveAdmin();
+    const displayOrder = optionalPositiveInt(
+      formData,
+      "displayOrder",
+      "Urutan tampil",
+    );
+    if (displayOrder === undefined) {
+      return { error: "Urutan tampil wajib diisi." };
+    }
+    await addPosition(
       electionId,
       required(formData, "name", "Nama jabatan"),
-      optionalPositiveInt(formData, "displayOrder", "Urutan tampil"),
+      displayOrder,
+      admin.userId,
     );
   } catch (error) {
     return { error: errorMessage(error, "Gagal menambahkan jabatan.") };
@@ -184,12 +203,20 @@ export async function updatePositionAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    await requireSession();
-    updatePosition(
+    await assertActiveAdmin();
+    const displayOrder = optionalPositiveInt(
+      formData,
+      "displayOrder",
+      "Urutan tampil",
+    );
+    if (displayOrder === undefined) {
+      return { error: "Urutan tampil wajib diisi." };
+    }
+    await updatePosition(
       electionId,
       positionId,
       required(formData, "name", "Nama jabatan"),
-      optionalPositiveInt(formData, "displayOrder", "Urutan tampil"),
+      displayOrder,
       formData.get("isActive") === "on",
     );
   } catch (error) {
@@ -207,8 +234,8 @@ export async function deletePositionAction(
   positionId: string,
 ): Promise<TransitionResult> {
   try {
-    await requireSession();
-    deletePosition(electionId, positionId);
+    await assertActiveAdmin();
+    await deletePosition(electionId, positionId);
   } catch (error) {
     return {
       ok: false,
@@ -229,8 +256,13 @@ export async function createCandidateAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    await requireSession();
-    addCandidate(electionId, positionId, candidateInput(formData, false));
+    const admin = await assertActiveAdmin();
+    await addCandidate(
+      electionId,
+      positionId,
+      candidateInput(formData, false),
+      admin.userId,
+    );
   } catch (error) {
     return { error: errorMessage(error, "Gagal menambahkan kandidat.") };
   }
@@ -249,8 +281,8 @@ export async function updateCandidateAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    await requireSession();
-    updateCandidate(
+    await assertActiveAdmin();
+    await updateCandidate(
       electionId,
       positionId,
       candidateId,
@@ -272,8 +304,8 @@ export async function deleteCandidateAction(
   candidateId: string,
 ): Promise<TransitionResult> {
   try {
-    await requireSession();
-    deleteCandidate(electionId, positionId, candidateId);
+    await assertActiveAdmin();
+    await deleteCandidate(electionId, positionId, candidateId);
   } catch (error) {
     return {
       ok: false,
@@ -287,14 +319,23 @@ export async function deleteCandidateAction(
   return { ok: true };
 }
 
-export async function toggleStaffAction(id: string): Promise<TransitionResult> {
+export async function toggleStaffAction(
+  email: string,
+  role: StaffRole,
+  nextIsActive: boolean,
+): Promise<TransitionResult> {
   try {
-    await requireSession();
-    toggleStaff(id);
+    await assertActiveAdmin();
+    await manageStaff(
+      email,
+      role,
+      nextIsActive,
+      nextIsActive ? "Aktifkan akses staf" : "Nonaktifkan akses staf",
+    );
   } catch (error) {
     return {
       ok: false,
-      error: errorMessage(error, "Gagal memperbarui status Validator."),
+      error: errorMessage(error, "Gagal memperbarui status akses staf."),
     };
   }
 
@@ -309,14 +350,18 @@ export async function createStaffAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    await requireSession();
-    const email = required(formData, "email", "Email Validator").toLowerCase();
+    await assertActiveAdmin();
+    const email = required(formData, "email", "Email staf").toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return { error: "Masukkan format email yang valid." };
     }
-    addStaff(email);
+    const rawRole = text(formData, "role").toUpperCase();
+    const role: StaffRole = rawRole === "ADMIN" ? "ADMIN" : "VALIDATOR";
+    const reason = text(formData, "reason") || undefined;
+
+    await manageStaff(email, role, true, reason);
   } catch (error) {
-    return { error: errorMessage(error, "Gagal menambahkan Validator.") };
+    return { error: errorMessage(error, "Gagal menambahkan staf.") };
   }
 
   revalidatePath(routes.dashboard);
@@ -325,26 +370,95 @@ export async function createStaffAction(
   redirect(routes.validator.list);
 }
 
-export async function logCsvExportAction(
+export async function importDptBatchAction(
   electionId: string,
-  kind: "hasil" | "partisipasi",
-): Promise<TransitionResult> {
+  rows: DptImportRowInput[],
+): Promise<DptImportResult> {
   try {
-    await requireSession();
-    recordExportAudit(electionId, kind);
+    await assertActiveAdmin();
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { ok: false, error: "Tidak ada baris DPT valid untuk diimpor." };
+    }
+
+    const result = await importDptBatch(electionId, rows);
+
+    revalidatePath(routes.dashboard);
+    revalidatePath(routes.periode.detail(electionId), "layout");
+    revalidatePath(routes.periode.dpt(electionId));
+    revalidatePath(routes.periode.statistik(electionId));
+    revalidatePath(routes.audit);
+
+    return { ok: true, ...result };
   } catch (error) {
     return {
       ok: false,
-      error: errorMessage(error, "Gagal mencatat audit ekspor."),
+      error: errorMessage(error, "Gagal mengimpor DPT."),
     };
   }
-
-  revalidatePath(routes.audit);
-  return { ok: true };
 }
 
-export async function assertDraft(status: string): Promise<void> {
-  if (!canEditConfig(status as Parameters<typeof canEditConfig>[0])) {
-    throw new Error("Konfigurasi dibekukan setelah periode dibuka.");
+export async function addDptVoterAction(
+  electionId: string,
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    await assertActiveAdmin();
+    const nim = required(formData, "nim", "NIM");
+    if (!/^[0-9]{9}$/.test(nim)) {
+      return { error: "NIM wajib berupa tepat 9 digit angka." };
+    }
+    const fullName = required(formData, "fullName", "Nama lengkap");
+    const faculty = text(formData, "faculty") || null;
+    const studyProgram = text(formData, "studyProgram") || null;
+    const gender = optionalGender(formData, "gender");
+    const cohortYear = optionalCohortYear(formData, "cohortYear");
+    const notes = text(formData, "notes") || null;
+
+    await addDptVoter(electionId, {
+      nim,
+      fullName,
+      faculty,
+      studyProgram,
+      gender,
+      cohortYear,
+      notes,
+    });
+  } catch (error) {
+    return { error: errorMessage(error, "Gagal menambahkan NIM ke DPT.") };
+  }
+
+  revalidatePath(routes.dashboard);
+  revalidatePath(routes.periode.detail(electionId), "layout");
+  revalidatePath(routes.periode.dpt(electionId));
+  revalidatePath(routes.periode.statistik(electionId));
+  revalidatePath(routes.audit);
+
+  return { success: "Mahasiswa berhasil ditambahkan ke DPT." };
+}
+
+export async function downloadCsvAction(
+  electionId: string,
+  kind: "hasil" | "partisipasi",
+): Promise<CsvDownloadResult> {
+  try {
+    await assertActiveAdmin();
+    const csv =
+      kind === "hasil"
+        ? await exportResultsCsv(electionId)
+        : await exportParticipantsCsv(electionId);
+
+    revalidatePath(routes.audit);
+
+    return {
+      ok: true,
+      csv,
+      filename: `${electionId}-${kind === "hasil" ? "hasil-agregat" : "partisipasi-dpt"}.csv`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: errorMessage(error, "Gagal mengekspor file CSV."),
+    };
   }
 }

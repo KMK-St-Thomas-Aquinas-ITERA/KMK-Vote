@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { LogOut, Sprout, X } from "lucide-react";
 import { usePathname } from "next/navigation";
+import type { AdminSession } from "@/lib/domain/types";
 import { sidebarItems } from "@/lib/navigation";
-import { signOutDemo } from "@/lib/auth-actions";
+import { signOutAction } from "@/lib/auth-actions";
 
 export function Sidebar({
+  admin,
   isOpen = false,
   onClose,
 }: {
+  admin: AdminSession;
   isOpen?: boolean;
   onClose?: () => void;
 }) {
@@ -65,18 +68,18 @@ export function Sidebar({
 
       <div className="sidebar-env">
         <span className="sidebar-env-dot" aria-hidden="true" />
-        <span>Mode Demo Lokal · PRD v1.2</span>
+        <span>Supabase · PRD v2.0</span>
       </div>
 
       <div className="account">
         <div className="avatar" aria-hidden="true">
-          AK
+          {admin.initials}
         </div>
         <div className="account-info">
-          <strong>Admin KMK</strong>
-          <small>admin@kmk.itera.ac.id</small>
+          <strong title={admin.displayName}>{admin.displayName}</strong>
+          <small title={admin.email}>{admin.email}</small>
         </div>
-        <form action={signOutDemo}>
+        <form action={signOutAction}>
           <button
             type="submit"
             aria-label="Keluar dari panel Admin"
