@@ -29,7 +29,7 @@ export default function SelesaiPage() {
 
   return (
     <AppShell status={election.status} onSignOut={logout}>
-      <PageIntro eyebrow={formatToday()} title={`Terima kasih, ${firstName(data.session.name)}.`}>
+      <PageIntro eyebrow={formatToday()} title={`Terima kasih, ${firstName(participant.fullName || data.session.name)}.`}>
         Suaramu sudah tercatat untuk {election.name}.
       </PageIntro>
 

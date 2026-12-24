@@ -5,6 +5,7 @@ import { createClient } from "@/utils/supabase/client";
 import { extractNim, fallbackDisplayName, INVALID_EMAIL_MESSAGE, normalizeEmail } from "./identity";
 import type {
   Candidate,
+  DptSource,
   Election,
   ElectionStatus,
   Participant,
@@ -44,32 +45,44 @@ type RawElection = {
   status: ElectionStatus;
 };
 
-type RawParticipant = {
+type RawDptVoter = {
   id: string;
   election_id: string;
-  email_normalized: string;
   nim: string;
-  display_name: string | null;
-  validation_status: "PENDING" | "VALIDATED";
-  validated_at: string | null;
+  full_name: string;
+  faculty: string | null;
+  study_program: string | null;
+  gender: string | null;
+  cohort_year: number | null;
+  email_normalized: string | null;
   voted_at: string | null;
+  source: DptSource;
   voter_status: VoterStatus;
 };
 
-type RegisterParticipantRpcResponse =
-  | { status: "NO_OPEN_ELECTION"; message: string; participant: null }
-  | { status: "OK"; election: RawElection; participant: RawParticipant };
+type CheckOrBindDptRpcResponse =
+  | { status: "NO_OPEN_ELECTION"; message: string; election: null; voter: null }
+  | {
+      status: "NOT_IN_DPT";
+      message: string;
+      nim: string;
+      email_normalized: string;
+      election: RawElection;
+      voter: null;
+    }
+  | { status: "OK"; election: RawElection; voter: RawDptVoter };
 
 type VoterStatusRpcResponse = {
   election: RawElection | null;
-  participant: RawParticipant | null;
+  voter: RawDptVoter | null;
+  in_dpt: boolean;
   is_valid_itera_email: boolean;
 };
 
 type CastVoteRpcResponse = {
   status: "OK";
   election_id: string;
-  participant_id: string;
+  voter_id: string;
   voter_status: "VOTED";
   voted_at: string;
 };
@@ -128,8 +141,9 @@ export function mapRpcError(error: unknown): VotingError {
     );
   }
   if (
-    message.includes("PENDING") ||
+    message.includes("tidak terdaftar") ||
     message.includes("belum terdaftar") ||
+    message.includes("DPT") ||
     message.includes("berstatus") ||
     message.includes("Tidak ada jabatan") ||
     code === "P0002"
@@ -163,16 +177,20 @@ function mapElection(raw: RawElection): Election {
   };
 }
 
-function mapParticipant(raw: RawParticipant): Participant {
-  const email = normalizeEmail(raw.email_normalized);
+function mapDptVoter(raw: RawDptVoter, fallbackEmail: string): Participant {
+  const email = normalizeEmail(raw.email_normalized ?? fallbackEmail);
   return {
     id: raw.id,
     electionId: raw.election_id,
-    name: raw.display_name?.trim() || fallbackDisplayName(email),
+    fullName: raw.full_name?.trim() || fallbackDisplayName(email),
     email,
     nim: raw.nim,
+    faculty: raw.faculty?.trim() || null,
+    studyProgram: raw.study_program?.trim() || null,
+    gender: raw.gender?.trim() || null,
+    cohortYear: raw.cohort_year ?? null,
+    source: raw.source,
     status: raw.voter_status,
-    validatedAt: raw.validated_at,
     votedAt: raw.voted_at,
   };
 }
@@ -225,9 +243,9 @@ export async function signOut(): Promise<void> {
 }
 
 /**
- * Memuat sesi, periode aktif/terakhir, dan partisipan.
- * Saat periode OPEN, register_or_get_participant membuat atau memakai ulang
- * tepat 1 record partisipan secara idempoten (PRD 6.3, VOT-FR-02).
+ * Memuat sesi, periode aktif/terakhir, dan status DPT.
+ * Saat periode OPEN, check_or_bind_dpt_voter mencocokkan NIM ke public.election_dpt
+ * dan mengikat auth_user_id + email_normalized secara otomatis (PRD v2.0, VOT-FR-02).
  */
 export async function getVoterContext(): Promise<VoterContext | null> {
   const supabase = createClient();
@@ -247,24 +265,36 @@ export async function getVoterContext(): Promise<VoterContext | null> {
     name: displayName,
   };
 
-  const { data: regRaw, error: regError } = await supabase.rpc("register_or_get_participant", {
+  const { data: dptRaw, error: dptError } = await supabase.rpc("check_or_bind_dpt_voter", {
     p_display_name: displayName,
   });
 
-  if (regError) {
-    const mapped = mapRpcError(regError);
+  if (dptError) {
+    const mapped = mapRpcError(dptError);
     if (mapped.code === "INVALID_EMAIL") {
       await supabase.auth.signOut();
     }
     throw mapped;
   }
 
-  const reg = regRaw as RegisterParticipantRpcResponse;
-  if (reg.status === "OK") {
+  const res = dptRaw as CheckOrBindDptRpcResponse;
+  if (res.status === "OK") {
     return {
       session,
-      election: mapElection(reg.election),
-      participant: mapParticipant(reg.participant),
+      election: mapElection(res.election),
+      participant: mapDptVoter(res.voter, email),
+      inDpt: true,
+    };
+  }
+
+  if (res.status === "NOT_IN_DPT") {
+    return {
+      session,
+      election: mapElection(res.election),
+      participant: null,
+      inDpt: false,
+      notInDptNim: res.nim,
+      notInDptMessage: res.message,
     };
   }
 
@@ -274,14 +304,17 @@ export async function getVoterContext(): Promise<VoterContext | null> {
     session,
     election: statusResult.election,
     participant: statusResult.participant,
+    inDpt: statusResult.inDpt,
   };
 }
 
 /** Pemeriksaan status read-only (dipakai setelah timeout agar tidak bermutasi). */
 export async function getVoterStatus(
   electionId?: string,
-): Promise<{ election: Election | null; participant: Participant | null }> {
+): Promise<{ election: Election | null; participant: Participant | null; inDpt: boolean }> {
   const supabase = createClient();
+  const { data: userData } = await supabase.auth.getUser();
+  const fallbackEmail = normalizeEmail(userData.user?.email ?? "");
   const args = electionId ? { p_election_id: electionId } : {};
   const { data, error } = await supabase.rpc("get_my_voter_status", args);
   if (error) throw mapRpcError(error);
@@ -289,7 +322,8 @@ export async function getVoterStatus(
   const res = data as VoterStatusRpcResponse;
   return {
     election: res.election ? mapElection(res.election) : null,
-    participant: res.participant ? mapParticipant(res.participant) : null,
+    participant: res.voter ? mapDptVoter(res.voter, fallbackEmail) : null,
+    inDpt: Boolean(res.in_dpt),
   };
 }
 
