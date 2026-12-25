@@ -21,7 +21,9 @@
 | `supabase/migrations/20261120000004_transactional_rpcs.sql` | RPC lifecycle periode, kelola staff, rekapitulasi, dan ekspor CSV hasil. |
 | `supabase/migrations/20261224000001_dpt_schema_v2.sql` | **Migrasi v2.0:** Menambah `public.election_dpt`, trigger integritas, RLS & Realtime `election_dpt`, RPC `check_or_bind_dpt_voter`, `add_dpt_voter`, `import_dpt_batch`, serta memperbarui `get_my_voter_status`, `cast_vote`, `get_election_participation_stats`, dan `export_participants_csv`. |
 | `supabase/migrations/20261225000001_dpt_admin_rpcs.sql` | **Migrasi 06 (v2.0 Admin):** Menambah `public.update_dpt_voter`, `public.delete_dpt_voter` (khusus `DRAFT`), index `study_program`, dan breakdown `by_study_program` pada `get_election_participation_stats`. |
+| `supabase/migrations/20261225000002_validator_draft_election_access.sql` | Mengizinkan Validator aktif membaca daftar periode DRAFT; diperlukan agar UI Validator dapat memilih periode tempat penambahan DPT susulan diizinkan. |
 | `supabase/tests/02_sora_kmk_dpt_v2_verification.sql` | Suite pengujian otomatis SORA KMK v2.0 (EC-01 s/d EC-13, isolasi RLS, DPT susulan Validator, atomisitas `cast_vote`, statistik turnout, dan sanitasi CSV). |
+| `supabase/tests/04_validator_draft_election_access.sql` | Memastikan Validator aktif dapat membaca periode DRAFT melalui RLS. |
 
 ---
 
@@ -91,6 +93,7 @@ Menyimpan daftar mahasiswa yang berhak memilih pada suatu periode. **Kolom `agam
 1. **Monitoring DPT Realtime**
    - Query `public.election_dpt` dengan `.eq('election_id', activeElectionId)` (filter: Semua, Belum Memilih `voted_at IS NULL`, Sudah Memilih `voted_at IS NOT NULL`, Susulan `source = 'VALIDATOR_ADDED'`).
    - Subscribe ke channel Postgres Changes untuk tabel `public.election_dpt`.
+   - Validator aktif dapat membaca periode `DRAFT`, `OPEN`, `CLOSED`, dan `LOCKED`; penulisan tetap hanya melalui RPC dan aturan lifecycle database.
 2. **Menambahkan DPT Susulan (`add_dpt_voter`)**
    ```ts
    const { data, error } = await supabase.rpc('add_dpt_voter', {

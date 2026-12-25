@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Web Validating | SORA KMK",
-  description: "Halaman login petugas validator TPS KMK ITERA.",
+  title: "Web Validator | SORA KMK",
+  description: "Monitoring DPT dan penambahan pemilih susulan KMK ITERA.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
