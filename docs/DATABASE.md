@@ -20,6 +20,7 @@
 | `supabase/migrations/20261120000003_rls_storage_and_realtime.sql` | Helper otorisasi sesi (`private.is_active_admin`, `private.is_active_validator`, `private.is_active_staff`), RLS tabel inti, bucket & policy `candidate-photos`, serta publikasi Realtime. |
 | `supabase/migrations/20261120000004_transactional_rpcs.sql` | RPC lifecycle periode, kelola staff, rekapitulasi, dan ekspor CSV hasil. |
 | `supabase/migrations/20261224000001_dpt_schema_v2.sql` | **Migrasi v2.0:** Menambah `public.election_dpt`, trigger integritas, RLS & Realtime `election_dpt`, RPC `check_or_bind_dpt_voter`, `add_dpt_voter`, `import_dpt_batch`, serta memperbarui `get_my_voter_status`, `cast_vote`, `get_election_participation_stats`, dan `export_participants_csv`. |
+| `supabase/migrations/20261225000001_dpt_admin_rpcs.sql` | **Migrasi 06 (v2.0 Admin):** Menambah `public.update_dpt_voter`, `public.delete_dpt_voter` (khusus `DRAFT`), index `study_program`, dan breakdown `by_study_program` pada `get_election_participation_stats`. |
 | `supabase/tests/02_sora_kmk_dpt_v2_verification.sql` | Suite pengujian otomatis SORA KMK v2.0 (EC-01 s/d EC-13, isolasi RLS, DPT susulan Validator, atomisitas `cast_vote`, statistik turnout, dan sanitasi CSV). |
 
 ---
@@ -128,9 +129,30 @@ Menyimpan daftar mahasiswa yang berhak memilih pada suatu periode. **Kolom `agam
    });
    ```
    Kunci `agama` (bila ada pada payload) sengaja diabaikan dan tidak pernah disimpan.
-3. **Statistik Turnout DPT (`get_election_participation_stats`):**
-   Mengembalikan `total_dpt`, `voted_count`, `unvoted_count`, `turnout_percent`, `import_count`, `validator_added_count`, `admin_added_count`, `by_cohort[]`, dan `by_faculty[]`.
-4. **Kelola Staff, Lifecycle, Foto Kandidat, Rekapitulasi & CSV:**
+3. **Koreksi & Hapus DPT (`update_dpt_voter`, `delete_dpt_voter`, khusus `ADMIN` aktif):**
+   ```ts
+   // Koreksi data DPT yang belum memilih (diizinkan saat DRAFT atau OPEN; nim terkunci)
+   await supabase.rpc('update_dpt_voter', {
+     p_dpt_id: dptId,
+     p_full_name: 'Nama Lengkap Koreksi',
+     p_faculty: 'FTI',
+     p_study_program: 'Teknik Informatika',
+     p_gender: 'L',
+     p_cohort_year: 2023,
+     p_notes: null,
+     p_reason: 'Typo nama pada impor awal',
+   });
+
+   // Hapus baris DPT (hanya saat DRAFT dan belum memilih)
+   await supabase.rpc('delete_dpt_voter', {
+     p_dpt_id: dptId,
+     p_reason: 'Baris salah impor saat DRAFT',
+   });
+   ```
+   Keduanya otomatis mencatat jejak audit ke `public.audit_logs`.
+4. **Statistik Turnout DPT (`get_election_participation_stats`):**
+   Mengembalikan `total_dpt`, `voted_count`, `unvoted_count`, `turnout_percent`, `import_count`, `validator_added_count`, `admin_added_count`, `by_cohort[]`, `by_faculty[]`, dan `by_study_program[]` (`{ faculty, study_program, total_dpt, voted_count, turnout_percent }`).
+5. **Kelola Staff, Lifecycle, Foto Kandidat, Rekapitulasi & CSV:**
    - `manage_staff_access`, `open_election`, `close_election`, `lock_election`
    - Bucket `candidate-photos` dengan prefix `<election_id>/` (hanya bisa diubah saat `DRAFT`)
    - `get_election_results`, `export_election_results_csv`, `export_participants_csv` (CSV DPT tanpa `agama` dan tanpa pilihan suara).
