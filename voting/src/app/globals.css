@@ -9,7 +9,7 @@
   --border-strong: #d2be9f;
   --text: #3e2a1e;
   --text-secondary: #7a6454;
-  --text-muted: #a39078;
+  --text-muted: #7f6c56; /* digelapkan dari Figma (#a39078) agar kontras >= 4,5:1 */
   --brand: #8a5a3b;
   --brand-hover: #744a30;
   --brand-accent: #c8925a;

@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
-import { CircleCheck, Clock3, LockKeyhole, ShieldCheck, UserX } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CircleCheck, Clock3, LockKeyhole, UserX } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Banner, Button, Card, CardTitle, ElectionBadge, PageIntro, Spinner, VoterBadge } from "@/components/ui";
 import { firstName, formatDateTime, formatToday } from "@/lib/voting/format";
@@ -9,7 +11,14 @@ import { useVoter } from "@/lib/voting/use-voter";
 import type { Election, Participant } from "@/lib/voting/types";
 
 export default function BerandaPage() {
+  const router = useRouter();
   const { data, error, reloading, reload, logout } = useVoter();
+  const hasVoted = data?.election?.status === "OPEN" && data.participant?.status === "VOTED";
+
+  // VOT-FR-04: yang sudah memilih langsung ke /selesai.
+  useEffect(() => {
+    if (hasVoted) router.replace("/selesai");
+  }, [hasVoted, router]);
 
   if (error) {
     return (
@@ -21,7 +30,7 @@ export default function BerandaPage() {
       </AppShell>
     );
   }
-  if (!data) {
+  if (!data || hasVoted) {
     return (
       <AppShell>
         <Spinner />
@@ -53,7 +62,7 @@ export default function BerandaPage() {
       ) : (
         <>
           <VoterCard participant={participant} />
-          <NextStep participant={participant} onSignOut={logout} />
+          <NextStep />
         </>
       )}
     </AppShell>
@@ -63,10 +72,7 @@ export default function BerandaPage() {
 function subtitle(election: Election | null, participant: Participant | null, inDpt: boolean) {
   if (!election || election.status !== "OPEN") return undefined;
   if (!inDpt || !participant) return "NIM kamu belum terdaftar di Daftar Pemilih Tetap.";
-  return {
-    BELUM_MEMILIH: "Kamu terdaftar di DPT dan siap memilih.",
-    VOTED: "Suaramu sudah tercatat.",
-  }[participant.status];
+  return "Kamu terdaftar di DPT dan siap memilih.";
 }
 
 function NotInDptCard({
@@ -133,13 +139,11 @@ function ElectionClosedCard({
       </CardTitle>
       <Icon className="size-6 text-brand" strokeWidth={1.5} aria-hidden />
       <div className="flex flex-col gap-2">
-        <p className="font-serif text-base">{notOpened ? "Pemilu belum dibuka." : "Pemungutan suara telah ditutup."}</p>
+        <p className="font-serif text-base">{notOpened ? "Pemilu belum dibuka." : "Belum ada pemilihan yang sedang berlangsung."}</p>
         <p className="text-sm leading-relaxed text-ink-2">
           {notOpened
             ? "Belum ada periode pemilihan yang sedang berlangsung. Tunggu pengumuman dari panitia."
-            : votedInClosedPeriod
-              ? "Terima kasih, suaramu sudah tercatat pada periode ini. Hasil diumumkan panitia setelah rekapitulasi."
-              : "Hasil diumumkan panitia setelah rekapitulasi."}
+            : `Pemungutan suara ${election.name} sudah selesai.${votedInClosedPeriod ? " Terima kasih, suaramu sudah tercatat." : ""} Hasil dan jadwal periode berikutnya diumumkan panitia.`}
         </p>
       </div>
       {votedInClosedPeriod && participant?.votedAt && (
@@ -156,11 +160,6 @@ function ElectionClosedCard({
 }
 
 function VoterCard({ participant }: { participant: Participant }) {
-  const statusNote =
-    participant.status === "VOTED" && participant.votedAt
-      ? `Tercatat ${formatDateTime(participant.votedAt)}`
-      : "Terdaftar di DPT";
-
   const prodiLine = [participant.studyProgram, participant.cohortYear ? `Angkatan ${participant.cohortYear}` : null]
     .filter(Boolean)
     .join(" · ");
@@ -173,7 +172,7 @@ function VoterCard({ participant }: { participant: Participant }) {
         <Row label="NIM" value={participant.nim} />
         {prodiLine && <Row label="Program studi" value={prodiLine} />}
         <Row label="Email institusi" value={participant.email} />
-        <Row label="Status pemilih" value={statusNote} aside={<VoterBadge status={participant.status} />} />
+        <Row label="Status pemilih" value="Terdaftar di DPT" aside={<VoterBadge status={participant.status} />} />
       </dl>
     </Card>
   );
@@ -181,50 +180,31 @@ function VoterCard({ participant }: { participant: Participant }) {
 
 function Row({ label, value, aside }: { label: string; value: string; aside?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-3">
-      <div className="min-w-0">
-        <dd className="break-all text-sm font-semibold text-ink">{value}</dd>
-        <dt className="text-xs text-ink-2">{label}</dt>
-      </div>
-      {aside}
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3">
+      <dt className="row-start-2 text-xs text-ink-2">{label}</dt>
+      <dd className="row-start-1 text-sm font-semibold text-ink wrap-anywhere">{value}</dd>
+      {aside && <dd className="col-start-2 row-span-2 row-start-1">{aside}</dd>}
     </div>
   );
 }
 
-function NextStep({
-  participant,
-  onSignOut,
-}: {
-  participant: Participant;
-  onSignOut: () => void;
-}) {
-  const isVoted = participant.status === "VOTED";
-  const Icon = isVoted ? ShieldCheck : CircleCheck;
-  const lead = isVoted ? "Suaramu sudah tercatat." : "Saatnya memilih.";
-  const text = isVoted
-    ? "Pilihanmu rahasia. Hasil diumumkan setelah pemilu ditutup."
-    : "Pilih satu kandidat per jabatan. Suara hanya bisa dikirim sekali.";
-
+function NextStep() {
   return (
     <Card className="flex flex-col gap-4">
       <CardTitle>Langkah berikutnya</CardTitle>
-      <Icon className="size-6 text-brand" strokeWidth={1.5} aria-hidden />
+      <CircleCheck className="size-6 text-brand" strokeWidth={1.5} aria-hidden />
       <div className="flex flex-col gap-2">
-        <p className="font-serif text-base">{lead}</p>
-        <p className="text-sm leading-relaxed text-ink-2">{text}</p>
+        <p className="font-serif text-base">Saatnya memilih.</p>
+        <p className="text-sm leading-relaxed text-ink-2">
+          Pilih satu kandidat per jabatan. Suara hanya bisa dikirim sekali.
+        </p>
       </div>
-      {!isVoted ? (
-        <Link
-          href="/surat-suara"
-          className="inline-flex min-h-11 items-center justify-center rounded-control bg-brand px-5 text-sm font-semibold text-surface hover:bg-brand-hover"
-        >
-          Buka surat suara
-        </Link>
-      ) : (
-        <Button variant="secondary" onClick={onSignOut}>
-          Keluar
-        </Button>
-      )}
+      <Link
+        href="/surat-suara"
+        className="inline-flex min-h-11 items-center justify-center rounded-control bg-brand px-5 text-sm font-semibold text-surface hover:bg-brand-hover"
+      >
+        Buka surat suara
+      </Link>
     </Card>
   );
 }
