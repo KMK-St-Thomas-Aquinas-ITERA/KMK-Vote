@@ -15,16 +15,23 @@ import {
   FileSpreadsheet,
   Info,
   LockKeyhole,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
+  Trash2,
   Upload,
   UserCheck,
   Users,
   Vote,
   X,
 } from "lucide-react";
-import { addDptVoterAction, importDptBatchAction } from "@/lib/actions";
+import {
+  addDptVoterAction,
+  deleteDptVoterAction,
+  importDptBatchAction,
+  updateDptVoterAction,
+} from "@/lib/actions";
 import {
   DPT_CSV_TEMPLATE,
   parseDptCsv,
@@ -83,6 +90,8 @@ export function DptManager({
   const canBulkImport = electionStatus === "DRAFT";
   const canAddSusulan =
     electionStatus === "DRAFT" || electionStatus === "OPEN";
+  const canEditDpt = electionStatus === "DRAFT" || electionStatus === "OPEN";
+  const canDeleteDpt = electionStatus === "DRAFT";
 
   const [query, setQuery] = useState("");
   const [cohortFilter, setCohortFilter] = useState("ALL");
@@ -109,6 +118,17 @@ export function DptManager({
     initialFormState,
   );
   const [addFormKey, setAddFormKey] = useState(0);
+
+  const editDialogRef = useRef<HTMLDialogElement>(null);
+  const editTitleId = useId();
+  const [editingVoter, setEditingVoter] = useState<DptVoter | null>(null);
+
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteTitleId = useId();
+  const [deletingVoter, setDeletingVoter] = useState<DptVoter | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeleting, startDeleteTransition] = useTransition();
 
   const summary = useMemo(() => {
     let voted = 0;
@@ -301,6 +321,50 @@ export function DptManager({
     addDialogRef.current?.close();
   }
 
+  function openEditDialog(voter: DptVoter) {
+    setEditingVoter(voter);
+    editDialogRef.current?.showModal();
+  }
+
+  function closeEditDialog() {
+    editDialogRef.current?.close();
+    setEditingVoter(null);
+  }
+
+  function openDeleteDialog(voter: DptVoter) {
+    setDeletingVoter(voter);
+    setDeleteReason("");
+    setDeleteError(null);
+    deleteDialogRef.current?.showModal();
+  }
+
+  function closeDeleteDialog() {
+    if (isDeleting) return;
+    deleteDialogRef.current?.close();
+    setDeletingVoter(null);
+    setDeleteReason("");
+    setDeleteError(null);
+  }
+
+  function handleDeleteConfirm() {
+    if (!deletingVoter) return;
+    setDeleteError(null);
+    startDeleteTransition(async () => {
+      const result = await deleteDptVoterAction(
+        electionId,
+        deletingVoter.id,
+        deleteReason || undefined,
+      );
+      if (!result.ok) {
+        setDeleteError(result.error);
+        return;
+      }
+      deleteDialogRef.current?.close();
+      setDeletingVoter(null);
+      setDeleteReason("");
+    });
+  }
+
   return (
     <>
       <PageHeading
@@ -342,9 +406,9 @@ export function DptManager({
 
       <Banner tone="info" icon={<Info size={16} />}>
         Baris DPT yang sudah memilih (<code className="code-pill">VOTED</code>)
-        bersifat final dan tidak dapat diubah. Fitur koreksi data DPT yang
-        belum memilih saat ini menunggu penambahan RPC{" "}
-        <code className="code-pill">update_dpt_voter</code> pada database.
+        bersifat final dan tidak dapat diubah atau dihapus. Setiap koreksi
+        {canDeleteDpt ? " atau penghapusan" : ""} data DPT otomatis dicatat ke
+        Audit Log.
       </Banner>
 
       <div className="grid-4">
@@ -523,12 +587,20 @@ export function DptManager({
                 Status
               </th>
               <th>Catatan / Waktu</th>
+              {canEditDpt && (
+                <th
+                  className="cell-center"
+                  style={{ width: canDeleteDpt ? 168 : 104 }}
+                >
+                  Aksi
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {pageItems.length === 0 ? (
               <tr>
-                <td colSpan={6} className="cell-empty">
+                <td colSpan={canEditDpt ? 7 : 6} className="cell-empty">
                   {hasActiveFilter
                     ? "Tidak ada pemilih DPT yang cocok dengan filter saat ini."
                     : "Belum ada data DPT pada periode ini."}
@@ -580,6 +652,44 @@ export function DptManager({
                         : `Masuk DPT: ${voter.addedAt}`}
                     </span>
                   </td>
+                  {canEditDpt && (
+                    <td className="cell-center">
+                      {voter.voterStatus === "VOTED" ? (
+                        <span className="muted" style={{ fontSize: 12.5 }}>
+                          Terkunci
+                        </span>
+                      ) : (
+                        <div
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                          }}
+                        >
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            aria-label={`Ubah data ${voter.fullName}`}
+                            onClick={() => openEditDialog(voter)}
+                          >
+                            <Pencil size={13} aria-hidden="true" />
+                            <span>Ubah</span>
+                          </Button>
+                          {canDeleteDpt && (
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              aria-label={`Hapus ${voter.fullName} dari DPT`}
+                              onClick={() => openDeleteDialog(voter)}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                              <span>Hapus</span>
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))
             )}
@@ -861,6 +971,233 @@ export function DptManager({
           </div>
         </form>
       </dialog>
+
+      {/* Modal Koreksi Data DPT */}
+      <dialog
+        ref={editDialogRef}
+        className="modal-dialog modal-dialog-wide"
+        aria-labelledby={editTitleId}
+        onClose={() => setEditingVoter(null)}
+      >
+        {editingVoter && (
+          <EditDptDialogForm
+            key={editingVoter.id}
+            electionId={electionId}
+            voter={editingVoter}
+            titleId={editTitleId}
+            onClose={closeEditDialog}
+          />
+        )}
+      </dialog>
+
+      {/* Modal Hapus DPT (khusus DRAFT) */}
+      <dialog
+        ref={deleteDialogRef}
+        className="modal-dialog"
+        aria-labelledby={deleteTitleId}
+        onCancel={(event) => {
+          if (isDeleting) {
+            event.preventDefault();
+          } else {
+            setDeletingVoter(null);
+            setDeleteReason("");
+            setDeleteError(null);
+          }
+        }}
+      >
+        <div className="modal-header">
+          <div className="modal-icon modal-icon-danger" aria-hidden="true">
+            <Trash2 size={22} />
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Tutup dialog hapus DPT"
+            disabled={isDeleting}
+            onClick={closeDeleteDialog}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <h1 id={deleteTitleId}>Hapus baris DPT?</h1>
+        <p className="muted">
+          Anda akan menghapus{" "}
+          <strong>{deletingVoter?.fullName ?? "mahasiswa ini"}</strong> (NIM{" "}
+          <code className="code-pill">{deletingVoter?.nim ?? "—"}</code>) dari
+          DPT periode {electionName}. Tindakan ini hanya diizinkan saat periode
+          berstatus DRAFT dan otomatis dicatat di Audit Log.
+        </p>
+
+        {deleteError && (
+          <Banner tone="error" icon={<CircleAlert size={16} />}>
+            {deleteError}
+          </Banner>
+        )}
+
+        <div className="form-grid" style={{ marginTop: 14 }}>
+          <Textarea
+            name="deleteReason"
+            label="Alasan penghapusan (opsional)"
+            placeholder="Contoh: Baris salah impor atau duplikat saat DRAFT"
+            value={deleteReason}
+            onChange={(event) => setDeleteReason(event.target.value)}
+          />
+        </div>
+
+        <div className="modal-actions">
+          <Button
+            variant="secondary"
+            disabled={isDeleting}
+            autoFocus
+            onClick={closeDeleteDialog}
+          >
+            Batal
+          </Button>
+          <Button
+            variant="danger-solid"
+            disabled={isDeleting}
+            onClick={handleDeleteConfirm}
+          >
+            {isDeleting ? "Menghapus..." : "Hapus dari DPT"}
+          </Button>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+function EditDptDialogForm({
+  electionId,
+  voter,
+  titleId,
+  onClose,
+}: {
+  electionId: string;
+  voter: DptVoter;
+  titleId: string;
+  onClose: () => void;
+}) {
+  const action = updateDptVoterAction.bind(null, electionId, voter.id);
+  const [state, formAction, isUpdating] = useActionState(
+    action,
+    initialFormState,
+  );
+
+  return (
+    <>
+      <div className="modal-header">
+        <div className="modal-icon" aria-hidden="true">
+          <Pencil size={22} />
+        </div>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Tutup dialog koreksi DPT"
+          disabled={isUpdating}
+          onClick={onClose}
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      <h1 id={titleId}>Koreksi data DPT</h1>
+      <p className="muted">
+        NIM tidak dapat diubah. Perubahan sebelum/sesudah otomatis dicatat ke
+        Audit Log (<code className="code-pill">UPDATE_DPT_VOTER</code>).
+      </p>
+
+      <form action={formAction} className="form-grid">
+        {state.error && (
+          <Banner tone="error" icon={<CircleAlert size={16} />}>
+            {state.error}
+          </Banner>
+        )}
+        {state.success && (
+          <Banner tone="success" icon={<Check size={16} />}>
+            {state.success}
+          </Banner>
+        )}
+
+        <div className="form-row-2">
+          <Input
+            name="nimDisplay"
+            label="NIM (terkunci)"
+            value={voter.nim}
+            disabled
+            hint="Identitas utama tidak dapat diubah."
+          />
+          <Input
+            name="fullName"
+            label="Nama lengkap"
+            defaultValue={voter.fullName}
+            required
+          />
+        </div>
+
+        <div className="form-row-2">
+          <Input
+            name="faculty"
+            label="Fakultas (opsional)"
+            defaultValue={voter.faculty ?? ""}
+            placeholder="Contoh: FTI"
+          />
+          <Input
+            name="studyProgram"
+            label="Program studi (opsional)"
+            defaultValue={voter.studyProgram ?? ""}
+            placeholder="Contoh: Teknik Informatika"
+          />
+        </div>
+
+        <div className="form-row-2">
+          <Select
+            name="gender"
+            label="Jenis kelamin (opsional)"
+            defaultValue={voter.gender ?? ""}
+          >
+            <option value="">Tidak dicantumkan</option>
+            <option value="L">Laki-laki (L)</option>
+            <option value="P">Perempuan (P)</option>
+          </Select>
+          <Input
+            name="cohortYear"
+            label="Angkatan (opsional)"
+            type="number"
+            min={2014}
+            max={2100}
+            inputMode="numeric"
+            defaultValue={voter.cohortYear ?? ""}
+            placeholder="Contoh: 2024"
+          />
+        </div>
+
+        <Textarea
+          name="notes"
+          label="Catatan DPT (opsional)"
+          defaultValue={voter.notes ?? ""}
+          hint={
+            voter.source === "VALIDATOR_ADDED"
+              ? "Baris dari Validator: mengosongkan kolom ini tetap mempertahankan catatan asli Validator."
+              : "Catatan tambahan administratif."
+          }
+        />
+
+        <Input
+          name="reason"
+          label="Alasan koreksi untuk Audit Log (opsional)"
+          placeholder="Contoh: Perbaikan typo nama pada impor awal"
+        />
+
+        <div className="modal-actions">
+          <Button variant="secondary" disabled={isUpdating} onClick={onClose}>
+            Tutup
+          </Button>
+          <Button type="submit" disabled={isUpdating}>
+            {isUpdating ? "Menyimpan..." : "Simpan koreksi"}
+          </Button>
+        </div>
+      </form>
     </>
   );
 }

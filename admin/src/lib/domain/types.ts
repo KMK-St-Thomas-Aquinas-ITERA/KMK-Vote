@@ -123,6 +123,16 @@ export type DptVoterInput = {
   notes?: string | null;
 };
 
+export type DptVoterUpdateInput = {
+  fullName: string;
+  faculty?: string | null;
+  studyProgram?: string | null;
+  gender?: DptGender | null;
+  cohortYear?: number | null;
+  notes?: string | null;
+  reason?: string | null;
+};
+
 export type CohortTurnout = {
   cohortYear: number | null;
   totalDpt: number;

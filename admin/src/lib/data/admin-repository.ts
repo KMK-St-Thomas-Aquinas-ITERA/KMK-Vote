@@ -8,6 +8,7 @@ import type {
   DptSource,
   DptVoter,
   DptVoterInput,
+  DptVoterUpdateInput,
   Election,
   ElectionStatus,
   FacultyTurnout,
@@ -258,6 +259,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   TRANSITION_ELECTION_LOCKED: "Mengunci periode",
   IMPORT_DPT_BATCH: "Mengimpor massal DPT",
   ADD_DPT_VOTER: "Menambahkan DPT susulan",
+  UPDATE_DPT_VOTER: "Mengoreksi data DPT",
+  DELETE_DPT_VOTER: "Menghapus data DPT",
   EXPORT_RESULTS_CSV: "Mengekspor CSV hasil agregat",
   EXPORT_PARTICIPANTS_CSV: "Mengekspor CSV partisipasi DPT",
   VALIDATE_PARTICIPANT: "Memvalidasi partisipan (v1)",
@@ -303,6 +306,14 @@ function formatAuditTarget(raw: RawAudit): string {
     return received !== null
       ? `${inserted} dari ${received} baris DPT`
       : `${inserted} baris DPT`;
+  }
+  if (raw.action === "UPDATE_DPT_VOTER" && nim) {
+    const afterObj = raw.metadata?.after;
+    const afterFullName =
+      afterObj && typeof afterObj === "object"
+        ? readMetaString(afterObj as Record<string, unknown>, "full_name")
+        : null;
+    return afterFullName ? `${nim} — ${afterFullName}` : nim;
   }
   if (nim && fullName) return `${nim} — ${fullName}`;
   if (nim) return nim;
@@ -495,6 +506,14 @@ type RawFacultyRow = {
   turnout_percent: number;
 };
 
+type RawStudyProgramRow = {
+  faculty: string;
+  study_program: string;
+  total_dpt: number;
+  voted_count: number;
+  turnout_percent: number;
+};
+
 type RawStatsRpc = {
   total_dpt: number;
   voted_count: number;
@@ -505,44 +524,8 @@ type RawStatsRpc = {
   admin_added_count: number;
   by_cohort: RawCohortRow[];
   by_faculty: RawFacultyRow[];
+  by_study_program: RawStudyProgramRow[];
 };
-
-function computeStudyProgramBreakdown(voters: DptVoter[]): StudyProgramTurnout[] {
-  const bucket = new Map<
-    string,
-    { studyProgram: string; faculty: string; totalDpt: number; votedCount: number }
-  >();
-
-  for (const voter of voters) {
-    const studyProgram = voter.studyProgram?.trim() || "Tidak Tercantum";
-    const faculty = voter.faculty?.trim() || "Tidak Tercantum";
-    const key = `${faculty}::${studyProgram}`;
-    const existing = bucket.get(key) ?? {
-      studyProgram,
-      faculty,
-      totalDpt: 0,
-      votedCount: 0,
-    };
-    existing.totalDpt += 1;
-    if (voter.voterStatus === "VOTED") {
-      existing.votedCount += 1;
-    }
-    bucket.set(key, existing);
-  }
-
-  return Array.from(bucket.values())
-    .map((item) => ({
-      ...item,
-      turnoutPercent:
-        item.totalDpt > 0
-          ? Number(((item.votedCount / item.totalDpt) * 100).toFixed(2))
-          : 0,
-    }))
-    .sort(
-      (a, b) =>
-        b.totalDpt - a.totalDpt || a.studyProgram.localeCompare(b.studyProgram),
-    );
-}
 
 export async function getStats(electionId: string): Promise<ParticipationStats> {
   if (!isUuid(electionId)) {
@@ -561,20 +544,18 @@ export async function getStats(electionId: string): Promise<ParticipationStats> 
   }
 
   const supabase = await createClient();
-  const [rpcRes, dptVoters] = await Promise.all([
-    supabase.rpc("get_election_participation_stats", {
+  const { data, error } = await supabase.rpc(
+    "get_election_participation_stats",
+    {
       p_election_id: electionId,
-    }),
-    getElectionDpt(electionId),
-  ]);
+    },
+  );
 
-  if (rpcRes.error || !rpcRes.data) {
-    throw new Error(
-      mapPgError(rpcRes.error, "Gagal memuat statistik turnout DPT."),
-    );
+  if (error || !data) {
+    throw new Error(mapPgError(error, "Gagal memuat statistik turnout DPT."));
   }
 
-  const raw = rpcRes.data as RawStatsRpc;
+  const raw = data as RawStatsRpc;
   const byCohort: CohortTurnout[] = (raw.by_cohort ?? []).map((item) => ({
     cohortYear: item.cohort_year,
     totalDpt: Number(item.total_dpt ?? 0),
@@ -587,6 +568,15 @@ export async function getStats(electionId: string): Promise<ParticipationStats> 
     votedCount: Number(item.voted_count ?? 0),
     turnoutPercent: Number(item.turnout_percent ?? 0),
   }));
+  const byStudyProgram: StudyProgramTurnout[] = (raw.by_study_program ?? []).map(
+    (item) => ({
+      faculty: item.faculty,
+      studyProgram: item.study_program,
+      totalDpt: Number(item.total_dpt ?? 0),
+      votedCount: Number(item.voted_count ?? 0),
+      turnoutPercent: Number(item.turnout_percent ?? 0),
+    }),
+  );
 
   return {
     totalDpt: Number(raw.total_dpt ?? 0),
@@ -598,7 +588,7 @@ export async function getStats(electionId: string): Promise<ParticipationStats> 
     adminAddedCount: Number(raw.admin_added_count ?? 0),
     byCohort,
     byFaculty,
-    byStudyProgram: computeStudyProgramBreakdown(dptVoters),
+    byStudyProgram,
   };
 }
 
@@ -1012,6 +1002,42 @@ export async function addDptVoter(
 
   if (error) {
     throw new Error(mapPgError(error, "Gagal menambahkan NIM ke DPT."));
+  }
+}
+
+export async function updateDptVoter(
+  dptId: string,
+  input: DptVoterUpdateInput,
+): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_dpt_voter", {
+    p_dpt_id: dptId,
+    p_full_name: input.fullName.trim(),
+    p_faculty: input.faculty?.trim() || null,
+    p_study_program: input.studyProgram?.trim() || null,
+    p_gender: input.gender ?? null,
+    p_cohort_year: input.cohortYear ?? null,
+    p_notes: input.notes?.trim() || null,
+    p_reason: input.reason?.trim() || null,
+  });
+
+  if (error) {
+    throw new Error(mapPgError(error, "Gagal mengoreksi data DPT."));
+  }
+}
+
+export async function deleteDptVoter(
+  dptId: string,
+  reason?: string | null,
+): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_dpt_voter", {
+    p_dpt_id: dptId,
+    p_reason: reason?.trim() || null,
+  });
+
+  if (error) {
+    throw new Error(mapPgError(error, "Gagal menghapus data DPT."));
   }
 }
 

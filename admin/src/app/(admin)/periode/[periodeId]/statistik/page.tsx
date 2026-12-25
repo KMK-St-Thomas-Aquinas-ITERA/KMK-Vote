@@ -206,9 +206,6 @@ export default async function StatisticsPage({
       <Card className="breakdown-card section-gap">
         <div className="card-header">
           <h2>Turnout per Program Studi</h2>
-          <span className="muted" style={{ fontSize: 12 }}>
-            Dihitung di server dari daftar DPT periode ini
-          </span>
         </div>
         <Table label="Turnout per program studi">
           <thead>

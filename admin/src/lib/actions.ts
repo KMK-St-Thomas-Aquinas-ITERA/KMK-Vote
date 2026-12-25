@@ -10,6 +10,7 @@ import {
   addPosition,
   createElection,
   deleteCandidate,
+  deleteDptVoter,
   deletePosition,
   exportParticipantsCsv,
   exportResultsCsv,
@@ -17,6 +18,7 @@ import {
   manageStaff,
   transitionElection,
   updateCandidate,
+  updateDptVoter,
   updateElection,
   updatePosition,
   type CandidateInput,
@@ -435,6 +437,68 @@ export async function addDptVoterAction(
   revalidatePath(routes.audit);
 
   return { success: "Mahasiswa berhasil ditambahkan ke DPT." };
+}
+
+export async function updateDptVoterAction(
+  electionId: string,
+  dptId: string,
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    await assertActiveAdmin();
+    const fullName = required(formData, "fullName", "Nama lengkap");
+    const faculty = text(formData, "faculty") || null;
+    const studyProgram = text(formData, "studyProgram") || null;
+    const gender = optionalGender(formData, "gender");
+    const cohortYear = optionalCohortYear(formData, "cohortYear");
+    const notes = text(formData, "notes") || null;
+    const reason = text(formData, "reason") || null;
+
+    await updateDptVoter(dptId, {
+      fullName,
+      faculty,
+      studyProgram,
+      gender,
+      cohortYear,
+      notes,
+      reason,
+    });
+  } catch (error) {
+    return { error: errorMessage(error, "Gagal mengoreksi data DPT.") };
+  }
+
+  revalidatePath(routes.dashboard);
+  revalidatePath(routes.periode.detail(electionId), "layout");
+  revalidatePath(routes.periode.dpt(electionId));
+  revalidatePath(routes.periode.statistik(electionId));
+  revalidatePath(routes.audit);
+
+  return { success: "Data DPT berhasil diperbarui." };
+}
+
+export async function deleteDptVoterAction(
+  electionId: string,
+  dptId: string,
+  reason?: string,
+): Promise<TransitionResult> {
+  try {
+    await assertActiveAdmin();
+    await deleteDptVoter(dptId, reason);
+  } catch (error) {
+    return {
+      ok: false,
+      error: errorMessage(error, "Gagal menghapus data DPT."),
+    };
+  }
+
+  revalidatePath(routes.dashboard);
+  revalidatePath(routes.periode.detail(electionId), "layout");
+  revalidatePath(routes.periode.dpt(electionId));
+  revalidatePath(routes.periode.statistik(electionId));
+  revalidatePath(routes.audit);
+
+  return { ok: true };
 }
 
 export async function downloadCsvAction(
