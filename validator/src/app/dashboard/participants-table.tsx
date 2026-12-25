@@ -1,541 +1,711 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import type {
+  DptRecord,
+  ElectionRecord,
+  ParticipationStats,
+} from "@/lib/dpt";
+import { createClient } from "@/utils/supabase/client";
+import {
+  addDptVoterAction,
+  type AddDptActionResult,
+} from "./actions";
 
-type ParticipantStatus = "PENDING" | "VALIDATED" | "VOTED";
-type ElectionStatus = "DRAFT" | "OPEN" | "CLOSED" | "LOCKED";
-type ParticipantFilter = "ALL" | ParticipantStatus;
-type ParticipantSort = "nim" | "name";
+type StatusFilter = "ALL" | "UNVOTED" | "VOTED";
+type SourceFilter = "ALL" | DptRecord["source"];
 
-export type ParticipantRecord = {
-  id: string;
-  name: string;
-  email: string;
-  nim: string;
-  status: ParticipantStatus;
-  electionName: string | null;
-  electionStatus: ElectionStatus | null;
-  validatedAt: string | null;
-  votedAt: string | null;
-  validatorName: string | null;
-};
-
-const statusStyles: Record<ParticipantStatus, string> = {
-  PENDING: "border-[#c9c9c9] bg-[#f5f5f5] text-[#444]",
-  VALIDATED: "border-[#c9c9c9] bg-white text-[#333]",
-  VOTED: "border-[#c9c9c9] bg-[#ededed] text-[#444]",
-};
+const pageSize = 25;
 
 function formatDate(value: string | null) {
   if (!value) return "—";
-
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-
   return new Intl.DateTimeFormat("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+    dateStyle: "medium",
+    timeStyle: "short",
     timeZone: "Asia/Jakarta",
-    timeZoneName: "short",
   }).format(date);
 }
 
-function getPeriod(participant: ParticipantRecord) {
-  if (!participant.electionName) return "—";
-
-  return `${participant.electionName}${
-    participant.electionStatus ? ` · ${participant.electionStatus}` : ""
-  }`;
+function sourceLabel(source: DptRecord["source"]) {
+  switch (source) {
+    case "IMPORT":
+      return "Impor awal";
+    case "VALIDATOR_ADDED":
+      return "Susulan Validator";
+    case "ADMIN_ADDED":
+      return "Susulan Admin";
+  }
 }
 
-function ParticipantDetails({
-  participant,
-  onClose,
-  onRequestVerification,
-  verificationNotice,
+function StatusBadge({ votedAt }: { votedAt: string | null }) {
+  const voted = votedAt !== null;
+  return (
+    <span
+      className={`inline-flex border px-2 py-1 text-xs font-semibold ${
+        voted
+          ? "border-[#cfcfcf] bg-[#ededed] text-[#444]"
+          : "border-[#b9d8c3] bg-[#f2faf4] text-[#245c35]"
+      }`}
+    >
+      {voted ? "Sudah Memilih" : "Belum Memilih"}
+    </span>
+  );
+}
+
+function StatCard({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="border border-[#d5d5d5] bg-white px-4 py-3">
+      <p className="text-xs text-[#777]">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function AddDptForm({
+  election,
+  records,
 }: {
-  participant: ParticipantRecord;
-  onClose: () => void;
-  onRequestVerification: () => void;
-  verificationNotice: string | null;
+  election: ElectionRecord;
+  records: DptRecord[];
 }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [result, setResult] = useState<AddDptActionResult | null>(null);
+  const canAdd = election.status === "DRAFT" || election.status === "OPEN";
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setResult(null);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const nim = String(formData.get("nim") ?? "").trim();
+
+    if (!/^[0-9]{9}$/.test(nim)) {
+      setResult({ ok: false, message: "NIM harus tepat 9 digit angka." });
+      return;
+    }
+    if (records.some((record) => record.nim === nim)) {
+      setResult({
+        ok: false,
+        message: "NIM tersebut sudah terdaftar pada DPT periode ini.",
+      });
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const actionResult = await addDptVoterAction(election.id, formData);
+        setResult(actionResult);
+        if (actionResult.ok) {
+          form.reset();
+          router.refresh();
+        }
+      } catch {
+        setResult({
+          ok: false,
+          message: "Koneksi terputus saat menyimpan. Muat ulang dan periksa status DPT sebelum mencoba lagi.",
+        });
+      }
+    });
+  }
+
   return (
     <section
-      aria-labelledby="participant-detail-title"
-      className="border border-[#c9c9c9] bg-white p-4 sm:p-[17px]"
+      id="tambah-dpt"
+      className="border border-[#d5d5d5] bg-white p-4 sm:p-5"
     >
-      <div className="flex items-start justify-between gap-4">
-        <h2
-          id="participant-detail-title"
-          className="text-[16px] font-semibold leading-6"
-        >
-          Detail partisipan
-        </h2>
-        <span
-          className={`shrink-0 border px-2 py-0.5 text-[9px] font-semibold ${statusStyles[participant.status]}`}
-        >
-          {participant.status}
-        </span>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Tambah NIM DPT susulan</h2>
+          <p className="mt-1 text-sm leading-5 text-[#666]">
+            Periksa KTM/identitas dan kelayakan sesuai prosedur KMK. Alasan
+            penambahan wajib dicatat untuk audit.
+          </p>
+        </div>
+        {!canAdd && (
+          <span className="border border-[#e5c9c9] bg-[#fff8f8] px-3 py-1.5 text-xs font-medium text-[#8a1f1f]">
+            Tidak tersedia pada periode {election.status}
+          </span>
+        )}
       </div>
 
-      <div className="mt-4 flex items-center gap-2.5">
-        <div
-          aria-hidden
-          className="flex size-[34px] shrink-0 items-center justify-center border border-[#c9c9c9] bg-[#ededed] text-[13px] font-semibold"
-        >
-          {participant.name.trim().charAt(0).toUpperCase() || "?"}
-        </div>
-        <div>
-          <h3 className="text-[15px] font-semibold leading-5">
-            {participant.name}
-          </h3>
-          <p className="text-[10px]">NIM {participant.nim}</p>
-        </div>
-      </div>
+      {canAdd ? (
+        <form onSubmit={handleSubmit} className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="nim" className="mb-1 block text-sm font-medium">
+              NIM <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="nim"
+              name="nim"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={9}
+              pattern="[0-9]{9}"
+              required
+              className="min-h-11 w-full border border-[#cfcfcf] px-3 text-sm"
+              placeholder="9 digit NIM"
+            />
+          </div>
 
-      <dl className="mt-4 space-y-2.5 text-[10px]">
-        <div>
-          <dt className="text-[9px] text-[#777]">Email</dt>
-          <dd className="mt-0.5 break-all">{participant.email}</dd>
-        </div>
-        <div>
-          <dt className="text-[9px] text-[#777]">Periode</dt>
-          <dd className="mt-0.5">{getPeriod(participant)}</dd>
-        </div>
-        <div>
-          <dt className="text-[9px] text-[#777]">Status memilih</dt>
-          <dd className="mt-0.5">
-            {participant.votedAt ? "Sudah memilih" : "Belum memilih"}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-[9px] text-[#777]">Waktu verifikasi</dt>
-          <dd className="mt-0.5">{formatDate(participant.validatedAt)}</dd>
-        </div>
-        <div>
-          <dt className="text-[9px] text-[#777]">Validator</dt>
-          <dd className="mt-0.5">{participant.validatorName || "—"}</dd>
-        </div>
-      </dl>
+          <div>
+            <label htmlFor="full_name" className="mb-1 block text-sm font-medium">
+              Nama lengkap <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="full_name"
+              name="full_name"
+              autoComplete="name"
+              required
+              className="min-h-11 w-full border border-[#cfcfcf] px-3 text-sm"
+              placeholder="Nama sesuai identitas"
+            />
+          </div>
 
-      <div className="mt-4 bg-[#f2f2f2] px-3 py-3 text-[10px] leading-[1.45]">
-        <p className="font-semibold">Periksa sebelum memverifikasi</p>
-        <p className="mt-1.5">
-          Cocokkan identitas fisik dan kelayakan partisipan sesuai SOP KMK.
-          Login tidak membuktikan kehadiran atau keanggotaan.
-        </p>
-      </div>
+          <div>
+            <label htmlFor="faculty" className="mb-1 block text-sm font-medium">
+              Fakultas
+            </label>
+            <input
+              id="faculty"
+              name="faculty"
+              className="min-h-11 w-full border border-[#cfcfcf] px-3 text-sm"
+              placeholder="Opsional"
+            />
+          </div>
 
-      {verificationNotice && (
-        <p
-          role="status"
-          className="mt-3 border border-[#d5d5d5] bg-[#f7f7f7] px-3 py-2 text-[9px] leading-4 text-[#555]"
-        >
-          {verificationNotice}
+          <div>
+            <label htmlFor="study_program" className="mb-1 block text-sm font-medium">
+              Program studi
+            </label>
+            <input
+              id="study_program"
+              name="study_program"
+              className="min-h-11 w-full border border-[#cfcfcf] px-3 text-sm"
+              placeholder="Opsional"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="gender" className="mb-1 block text-sm font-medium">
+              Jenis kelamin
+            </label>
+            <select
+              id="gender"
+              name="gender"
+              defaultValue=""
+              className="min-h-11 w-full border border-[#cfcfcf] bg-white px-3 text-sm"
+            >
+              <option value="">Tidak dicantumkan</option>
+              <option value="L">L</option>
+              <option value="P">P</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="cohort_year" className="mb-1 block text-sm font-medium">
+              Angkatan
+            </label>
+            <input
+              id="cohort_year"
+              name="cohort_year"
+              type="number"
+              min={2014}
+              max={2100}
+              className="min-h-11 w-full border border-[#cfcfcf] px-3 text-sm"
+              placeholder="Opsional"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="notes" className="mb-1 block text-sm font-medium">
+              Alasan/catatan pemeriksaan <span aria-hidden="true">*</span>
+            </label>
+            <textarea
+              id="notes"
+              name="notes"
+              required
+              rows={3}
+              className="w-full border border-[#cfcfcf] px-3 py-2 text-sm"
+              placeholder="Contoh: KTM dan status keanggotaan telah diperiksa."
+            />
+          </div>
+
+          {result && (
+            <p
+              role={result.ok ? "status" : "alert"}
+              className={`sm:col-span-2 border px-3 py-2 text-sm ${
+                result.ok
+                  ? "border-[#b9d8c3] bg-[#f2faf4] text-[#245c35]"
+                  : "border-[#e5c9c9] bg-[#fff8f8] text-[#8a1f1f]"
+              }`}
+            >
+              {result.message}
+            </p>
+          )}
+
+          <div className="sm:col-span-2">
+            <button
+              type="submit"
+              disabled={isPending}
+              className="min-h-11 bg-[#202020] px-5 text-sm font-semibold text-white hover:bg-[#383838] disabled:cursor-wait disabled:opacity-60"
+            >
+              {isPending ? "Menyimpan..." : "Tambahkan ke DPT"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p className="mt-4 border border-[#e5e5e5] bg-[#f8f8f8] p-3 text-sm text-[#666]">
+          Penambahan hanya dapat dilakukan saat periode DRAFT atau OPEN.
         </p>
       )}
-
-      <div className="mt-4 flex gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-8 border border-[#333] px-3 text-[10px] font-medium hover:bg-[#f4f4f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
-        >
-          Tutup
-        </button>
-        <button
-          type="button"
-          disabled={participant.status !== "PENDING"}
-          onClick={onRequestVerification}
-          aria-label={
-            participant.status === "PENDING"
-              ? "Verifikasi"
-              : "Partisipan sudah diverifikasi"
-          }
-          className="min-h-8 flex-1 bg-[#202020] px-3 text-[10px] font-semibold text-white enabled:hover:bg-[#383838] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          Verifikasi
-        </button>
-      </div>
-
-      <p className="mt-3 text-[8px] text-[#777]">
-        Menutup detail tidak mengubah status {participant.status}.
-      </p>
     </section>
   );
 }
 
-function VerificationConfirmation({
-  participant,
-  onCancel,
-  onConfirm,
-}: {
-  participant: ParticipantRecord;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    dialog.showModal();
-    return () => {
-      if (dialog.open) dialog.close();
-    };
-  }, []);
-
+function DptDetails({ record }: { record: DptRecord }) {
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="verification-confirmation-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        onCancel();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onCancel();
-      }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[672px] overflow-y-auto border border-[#292929] bg-white p-6 text-[#303030] shadow-xl backdrop:bg-black/40 sm:p-9"
-    >
-      <h2
-        id="verification-confirmation-title"
-        className="text-[22px] font-semibold leading-7 sm:text-[28px] sm:leading-9"
-      >
-        Verifikasi partisipan ini?
-      </h2>
-      <p className="mt-2 text-[13px] leading-5">
-        Pastikan identitas partisipan dan periode berikut sudah sesuai.
-      </p>
-
-      <section
-        aria-label="Ringkasan partisipan yang akan diverifikasi"
-        className="mt-7 border border-[#c9c9c9] bg-[#f2f2f2] px-5 py-4"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <h3 className="text-[18px] font-semibold">{participant.name}</h3>
-          <span
-            className={`shrink-0 border px-2 py-1 text-[10px] font-semibold ${statusStyles[participant.status]}`}
-          >
-            {participant.status}
-          </span>
+    <aside className="border border-[#d5d5d5] bg-white p-4" aria-label="Detail pemilih DPT">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-wide text-[#777]">Detail DPT</p>
+          <h3 className="mt-1 text-lg font-semibold">{record.full_name}</h3>
+          <p className="text-sm text-[#666]">NIM {record.nim}</p>
         </div>
-        <p className="mt-2 text-[13px]">NIM {participant.nim}</p>
-        <p className="mt-3 break-all text-[12px]">{participant.email}</p>
-        <p className="mt-3 text-[14px] font-semibold">
-          {getPeriod(participant)}
-        </p>
-      </section>
-
-      <p className="mt-7 text-[14px] font-semibold leading-6">
-        Dengan melanjutkan, saya menyatakan telah memeriksa identitas fisik dan
-        kelayakan partisipan sesuai SOP KMK.
-      </p>
-      <p className="mt-3 text-[12px] leading-5 text-[#777]">
-        Pratinjau ini belum terhubung ke backend. Status tidak akan disimpan
-        atau diubah.
-      </p>
-
-      <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row">
-        <button
-          type="button"
-          autoFocus
-          onClick={onCancel}
-          className="min-h-12 flex-1 border border-[#333] px-4 text-[13px] font-medium hover:bg-[#f4f4f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
-        >
-          Batal
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          className="min-h-12 flex-1 bg-[#202020] px-4 text-[13px] font-semibold text-white hover:bg-[#383838] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
-        >
-          Ya, Verifikasi
-        </button>
+        <StatusBadge votedAt={record.voted_at} />
       </div>
-    </dialog>
+
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        <div>
+          <dt className="text-xs text-[#777]">Fakultas</dt>
+          <dd className="mt-0.5">{record.faculty || "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#777]">Program studi</dt>
+          <dd className="mt-0.5">{record.study_program || "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#777]">Angkatan</dt>
+          <dd className="mt-0.5">{record.cohort_year ?? "—"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#777]">Sumber DPT</dt>
+          <dd className="mt-0.5">{sourceLabel(record.source)}</dd>
+        </div>
+        {record.source !== "IMPORT" && (
+          <>
+            <div className="col-span-2">
+              <dt className="text-xs text-[#777]">Ditambahkan</dt>
+              <dd className="mt-0.5">{formatDate(record.added_at)}</dd>
+            </div>
+            <div className="col-span-2">
+              <dt className="text-xs text-[#777]">Catatan penambahan</dt>
+              <dd className="mt-0.5 whitespace-pre-wrap">{record.notes || "—"}</dd>
+            </div>
+          </>
+        )}
+      </dl>
+
+      <p className="mt-4 border-t border-[#e5e5e5] pt-3 text-xs leading-5 text-[#777]">
+        Informasi surat suara dan pilihan kandidat tidak tersedia bagi Validator.
+      </p>
+    </aside>
   );
 }
 
-export function ParticipantsTable({
-  participants,
-  isLoading = false,
+export function DptDashboard({
+  election,
+  records,
+  stats,
 }: {
-  participants: ParticipantRecord[];
-  isLoading?: boolean;
+  election: ElectionRecord;
+  records: DptRecord[];
+  stats: ParticipationStats;
 }) {
-  const [selectedParticipant, setSelectedParticipant] =
-    useState<ParticipantRecord | null>(null);
+  const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
+  const [realtimeStatus, setRealtimeStatus] = useState("Menghubungkan");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<ParticipantFilter>("ALL");
-  const [sort, setSort] = useState<ParticipantSort>("nim");
-  const [confirming, setConfirming] = useState(false);
-  const [verificationNotice, setVerificationNotice] = useState<string | null>(
-    null
-  );
-  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const [cohortFilter, setCohortFilter] = useState("ALL");
+  const [facultyFilter, setFacultyFilter] = useState("ALL");
+  const [studyProgramFilter, setStudyProgramFilter] = useState("ALL");
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("ALL");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
-  const visibleParticipants = participants
-    .filter((participant) => {
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`validator-election-dpt-${election.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "election_dpt",
+          filter: `election_id=eq.${election.id}`,
+        },
+        () => router.refresh()
+      )
+      .subscribe((status) => {
+        setRealtimeStatus(
+          status === "SUBSCRIBED"
+            ? "Live"
+            : status === "CHANNEL_ERROR" || status === "TIMED_OUT"
+              ? "Realtime terputus · gunakan Muat ulang"
+              : "Menghubungkan"
+        );
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [election.id, router]);
+
+  const cohorts = useMemo(
+    () =>
+      [...new Set(records.flatMap((record) => (record.cohort_year ? [record.cohort_year] : [])))].sort(
+        (left, right) => right - left
+      ),
+    [records]
+  );
+  const faculties = useMemo(
+    () =>
+      [...new Set(records.flatMap((record) => (record.faculty ? [record.faculty] : [])))].sort(
+        (left, right) => left.localeCompare(right, "id")
+      ),
+    [records]
+  );
+  const studyPrograms = useMemo(
+    () =>
+      [...new Set(records.flatMap((record) => (record.study_program ? [record.study_program] : [])))].sort(
+        (left, right) => left.localeCompare(right, "id")
+      ),
+    [records]
+  );
+
+  const filteredRecords = useMemo(() => {
+    const normalizedSearch = search.trim().toLocaleLowerCase("id");
+    return records.filter((record) => {
       const matchesSearch =
         !normalizedSearch ||
-        participant.name.toLocaleLowerCase().includes(normalizedSearch) ||
-        participant.email.toLocaleLowerCase().includes(normalizedSearch) ||
-        participant.nim.includes(normalizedSearch);
-      const matchesFilter =
-        filter === "ALL" || participant.status === filter;
+        record.nim.includes(normalizedSearch) ||
+        record.full_name.toLocaleLowerCase("id").includes(normalizedSearch);
+      const matchesCohort =
+        cohortFilter === "ALL" ||
+        (cohortFilter === "__NULL__"
+          ? record.cohort_year === null
+          : String(record.cohort_year) === cohortFilter);
+      const matchesFaculty =
+        facultyFilter === "ALL" ||
+        (facultyFilter === "__NULL__"
+          ? record.faculty === null
+          : record.faculty === facultyFilter);
+      const matchesStudyProgram =
+        studyProgramFilter === "ALL" ||
+        (studyProgramFilter === "__NULL__"
+          ? record.study_program === null
+          : record.study_program === studyProgramFilter);
+      const matchesSource =
+        sourceFilter === "ALL" || record.source === sourceFilter;
+      const matchesStatus =
+        statusFilter === "ALL" ||
+        (statusFilter === "VOTED" && record.voted_at !== null) ||
+        (statusFilter === "UNVOTED" && record.voted_at === null);
 
-      return matchesSearch && matchesFilter;
-    })
-    .sort((left, right) =>
-      sort === "nim"
-        ? left.nim.localeCompare(right.nim)
-        : left.name.localeCompare(right.name)
-    );
+      return (
+        matchesSearch &&
+        matchesCohort &&
+        matchesFaculty &&
+        matchesStudyProgram &&
+        matchesSource &&
+        matchesStatus
+      );
+    });
+  }, [
+    cohortFilter,
+    facultyFilter,
+    records,
+    search,
+    sourceFilter,
+    statusFilter,
+    studyProgramFilter,
+  ]);
 
-  function selectParticipant(participant: ParticipantRecord) {
-    setSelectedParticipant(participant);
-    setConfirming(false);
-    setVerificationNotice(null);
+  const pageCount = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visibleRecords = filteredRecords.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+  const selectedRecord = records.find((record) => record.id === selectedId);
+  function refresh() {
+    startRefresh(() => router.refresh());
   }
 
-  function closeDetails() {
-    setSelectedParticipant(null);
-    setConfirming(false);
-    setVerificationNotice(null);
-  }
-
-  if (isLoading) {
-    return (
-      <section
-        aria-labelledby="participants-loading-title"
-        aria-busy="true"
-        className="mt-4 min-h-[260px] border border-[#d5d5d5] bg-white p-4 sm:p-6"
-      >
-        <h2
-          id="participants-loading-title"
-          className="text-[17px] font-semibold leading-6"
-        >
-          Memuat data
-        </h2>
-        <p className="mt-1 text-[12px] text-[#777]">Daftar / tabel</p>
-
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-4 border border-[#d5d5d5] bg-[#f2f2f2] p-4 sm:p-5"
-        >
-          <p className="text-[15px] font-semibold">Memuat partisipan...</p>
-          <p className="mt-3 text-[12px] leading-5 sm:text-[13px]">
-            Mohon tunggu. Pencarian dan tindakan belum tersedia.
-          </p>
-          <div
-            aria-hidden="true"
-            className="mt-3 space-y-2.5"
-          >
-            {[0, 1, 2].map((row) => (
-              <div
-                key={row}
-                className="grid grid-cols-[minmax(0,1fr)_72px] gap-3"
-              >
-                <div className="h-4 animate-pulse bg-[#d4d4d4]" />
-                <div className="h-4 animate-pulse bg-[#d4d4d4]" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  if (participants.length === 0) {
-    return (
-      <section
-        aria-labelledby="participants-empty-title"
-        className="mt-4 min-h-[260px] border border-[#d5d5d5] bg-white p-4 sm:p-6"
-      >
-        <h2
-          id="participants-empty-title"
-          className="text-[17px] font-semibold leading-6"
-        >
-          Data masih kosong
-        </h2>
-        <p className="mt-1 text-[12px] text-[#777]">Daftar / area isi</p>
-
-        <div className="mt-4 border border-[#d5d5d5] bg-[#f2f2f2] p-4 sm:p-5">
-          <h3 className="text-[15px] font-semibold">
-            Belum ada partisipan tercatat
-          </h3>
-          <p className="mt-3 text-[12px] leading-5 sm:text-[13px]">
-            Partisipan akan tercatat setelah login pada periode OPEN. Tidak ada
-            penambahan manual.
-          </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-4 min-h-10 border border-[#333] bg-white px-4 text-[13px] font-semibold hover:bg-[#e9e9e9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
-          >
-            Muat ulang
-          </button>
-        </div>
-      </section>
-    );
+  function updateFilter<T extends string>(
+    setter: (value: T) => void,
+    value: T
+  ) {
+    setter(value);
+    setPage(1);
   }
 
   return (
-    <>
-      <div className="mt-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="participant-list-title" className="text-[12px] font-semibold">
-            Daftar Partisipan
-          </h2>
-          <span className="text-[8px] text-[#777]">
-            {participants.length} tercatat
-          </span>
-        </div>
-
-        <label className="sr-only" htmlFor="participant-search">
-          Cari email, NIM, atau nama tampilan
-        </label>
-        <input
-          id="participant-search"
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Cari email, NIM, atau nama tampilan"
-          className="mt-2 h-[30px] w-full border border-[#d5d5d5] bg-white px-2 text-[9px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#202020]"
+    <div className="space-y-5">
+      <section aria-label="Ringkasan turnout" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <StatCard label="Total DPT" value={stats.total_dpt} />
+        <StatCard label="Sudah memilih" value={stats.voted_count} />
+        <StatCard label="Belum memilih" value={stats.unvoted_count} />
+        <StatCard label="Turnout" value={`${Number(stats.turnout_percent).toFixed(2)}%`} />
+        <StatCard
+          label="DPT susulan"
+          value={stats.validator_added_count + stats.admin_added_count}
         />
+      </section>
 
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <label className="sr-only" htmlFor="participant-filter">
-            Filter status
-          </label>
-          <select
-            id="participant-filter"
-            value={filter}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (
-                value === "ALL" ||
-                value === "PENDING" ||
-                value === "VALIDATED" ||
-                value === "VOTED"
-              ) {
-                setFilter(value);
-              }
-            }}
-            className="h-[28px] min-w-0 border border-[#d5d5d5] bg-white px-2 text-[8px]"
-          >
-            <option value="ALL">Filter: Semua</option>
-            <option value="PENDING">Belum diverifikasi</option>
-            <option value="VALIDATED">Tervalidasi</option>
-            <option value="VOTED">Sudah memilih</option>
-          </select>
-          <label className="sr-only" htmlFor="participant-sort">
-            Urutkan partisipan
-          </label>
-          <select
-            id="participant-sort"
-            value={sort}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (value === "nim" || value === "name") setSort(value);
-            }}
-            className="h-[28px] min-w-0 border border-[#d5d5d5] bg-white px-2 text-[8px]"
-          >
-            <option value="nim">NIM menaik</option>
-            <option value="name">Nama A–Z</option>
-          </select>
+      <section className="border border-[#d5d5d5] bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Daftar Pemilih Tetap</h2>
+            <p className="mt-1 text-xs text-[#777]">
+              {records.length} baris · {stats.import_count} impor awal ·{" "}
+              {stats.validator_added_count} susulan Validator ·{" "}
+              {stats.admin_added_count} susulan Admin
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              role="status"
+              className={`text-xs ${
+                realtimeStatus === "Live" ? "text-[#245c35]" : "text-[#777]"
+              }`}
+            >
+              {realtimeStatus}
+            </span>
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={isRefreshing}
+              className="min-h-9 border border-[#aaa] px-3 text-sm font-medium hover:bg-[#f4f4f4] disabled:opacity-60"
+            >
+              {isRefreshing ? "Memuat..." : "Muat ulang"}
+            </button>
+          </div>
         </div>
 
-        <div
-          className={
-            selectedParticipant
-              ? "mt-3 grid gap-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
-              : "mt-3 grid grid-cols-1"
-          }
-        >
-          <section aria-label="Daftar partisipan" className="min-w-0">
-            <div className="divide-y divide-[#dedede] border border-[#dedede]">
-              {visibleParticipants.length > 0 ? (
-                visibleParticipants.map((participant) => {
-                  const isSelected =
-                    selectedParticipant?.id === participant.id;
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="text-xs font-medium">
+            Cari NIM atau nama
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => updateFilter(setSearch, event.target.value)}
+              placeholder="Masukkan NIM atau nama"
+              className="mt-1 min-h-10 w-full border border-[#cfcfcf] px-3 text-sm font-normal"
+            />
+          </label>
+          <label className="text-xs font-medium">
+            Angkatan
+            <select
+              value={cohortFilter}
+              onChange={(event) => updateFilter(setCohortFilter, event.target.value)}
+              className="mt-1 min-h-10 w-full border border-[#cfcfcf] bg-white px-3 text-sm font-normal"
+            >
+              <option value="ALL">Semua angkatan</option>
+              {records.some((record) => record.cohort_year === null) && (
+                <option value="__NULL__">Tidak tercantum</option>
+              )}
+              {cohorts.map((cohort) => (
+                <option key={cohort} value={cohort}>
+                  {cohort}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-medium">
+            Fakultas
+            <select
+              value={facultyFilter}
+              onChange={(event) => updateFilter(setFacultyFilter, event.target.value)}
+              className="mt-1 min-h-10 w-full border border-[#cfcfcf] bg-white px-3 text-sm font-normal"
+            >
+              <option value="ALL">Semua fakultas</option>
+              {records.some((record) => record.faculty === null) && (
+                <option value="__NULL__">Tidak tercantum</option>
+              )}
+              {faculties.map((faculty) => (
+                <option key={faculty} value={faculty}>
+                  {faculty}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-medium">
+            Program studi
+            <select
+              value={studyProgramFilter}
+              onChange={(event) =>
+                updateFilter(setStudyProgramFilter, event.target.value)
+              }
+              className="mt-1 min-h-10 w-full border border-[#cfcfcf] bg-white px-3 text-sm font-normal"
+            >
+              <option value="ALL">Semua program studi</option>
+              {records.some((record) => record.study_program === null) && (
+                <option value="__NULL__">Tidak tercantum</option>
+              )}
+              {studyPrograms.map((studyProgram) => (
+                <option key={studyProgram} value={studyProgram}>
+                  {studyProgram}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-medium">
+            Sumber DPT
+            <select
+              value={sourceFilter}
+              onChange={(event) => {
+                setSourceFilter(event.target.value as SourceFilter);
+                setPage(1);
+              }}
+              className="mt-1 min-h-10 w-full border border-[#cfcfcf] bg-white px-3 text-sm font-normal"
+            >
+              <option value="ALL">Semua sumber</option>
+              <option value="IMPORT">Impor awal</option>
+              <option value="VALIDATOR_ADDED">Susulan Validator</option>
+              <option value="ADMIN_ADDED">Susulan Admin</option>
+            </select>
+          </label>
+          <label className="text-xs font-medium">
+            Status memilih
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value as StatusFilter);
+                setPage(1);
+              }}
+              className="mt-1 min-h-10 w-full border border-[#cfcfcf] bg-white px-3 text-sm font-normal"
+            >
+              <option value="ALL">Semua status</option>
+              <option value="UNVOTED">Belum Memilih</option>
+              <option value="VOTED">Sudah Memilih</option>
+            </select>
+          </label>
+        </div>
 
-                  return (
-                    <button
-                      key={participant.id}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => selectParticipant(participant)}
-                      className={`flex min-h-[48px] w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition-colors hover:bg-[#f5f5f5] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-[#202020] ${
-                        isSelected ? "bg-[#ededed]" : "bg-white"
+        {records.length === 0 ? (
+          <div className="mt-4 border border-[#e5e5e5] bg-[#fafafa] p-5">
+            <h3 className="font-semibold">Belum ada data DPT</h3>
+            <p className="mt-1 text-sm leading-5 text-[#666]">
+              Admin perlu mengimpor DPT awal atau Validator dapat menambahkan
+              pemilih susulan jika periode berstatus DRAFT/OPEN.
+            </p>
+          </div>
+        ) : filteredRecords.length === 0 ? (
+          <p className="mt-4 border border-[#e5e5e5] px-4 py-8 text-center text-sm text-[#666]">
+            Tidak ada baris DPT yang sesuai dengan pencarian dan filter.
+          </p>
+        ) : (
+          <>
+            <div className="mt-4 overflow-x-auto border border-[#dedede]">
+              <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+                <thead className="bg-[#ededed] text-xs">
+                  <tr>
+                    <th scope="col" className="px-3 py-3">Nama / NIM</th>
+                    <th scope="col" className="px-3 py-3">Fakultas / Prodi</th>
+                    <th scope="col" className="px-3 py-3">Angkatan</th>
+                    <th scope="col" className="px-3 py-3">Sumber</th>
+                    <th scope="col" className="px-3 py-3">Status memilih</th>
+                    <th scope="col" className="px-3 py-3">Ditambahkan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRecords.map((record) => (
+                    <tr
+                      key={record.id}
+                      className={`border-t border-[#e5e5e5] ${
+                        selectedId === record.id ? "bg-[#f4f4f4]" : "bg-white"
                       }`}
                     >
-                      <span className="min-w-0">
-                        <span className="block truncate text-[9px] font-semibold">
-                          {participant.name} · {participant.nim}
+                      <td className="px-3 py-3">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(record.id)}
+                          aria-pressed={selectedId === record.id}
+                          className="text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202020]"
+                        >
+                          <span className="block font-semibold">{record.full_name}</span>
+                          <span className="mt-0.5 block text-xs text-[#666]">
+                            {record.nim}
+                          </span>
+                        </button>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="block">{record.faculty || "—"}</span>
+                        <span className="mt-0.5 block text-xs text-[#666]">
+                          {record.study_program || "—"}
                         </span>
-                        <span className="mt-0.5 block truncate text-[8px] text-[#777]">
-                          {participant.email}
-                        </span>
-                      </span>
-                      <span
-                        className={`shrink-0 border px-1.5 py-1 text-[7px] font-semibold ${statusStyles[participant.status]}`}
-                      >
-                        {participant.status}
-                      </span>
-                    </button>
-                  );
-                })
-              ) : (
-                <p className="px-3 py-8 text-center text-[9px] text-[#777]">
-                  {participants.length === 0
-                    ? "Dataset belum tersedia."
-                    : "Tidak ada partisipan yang sesuai."}
-                </p>
-              )}
+                      </td>
+                      <td className="px-3 py-3">{record.cohort_year ?? "—"}</td>
+                      <td className="px-3 py-3">{sourceLabel(record.source)}</td>
+                      <td className="px-3 py-3">
+                        <StatusBadge votedAt={record.voted_at} />
+                      </td>
+                      <td className="px-3 py-3 text-xs">
+                        {record.source === "IMPORT" ? "—" : formatDate(record.added_at)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
-            <p className="mt-2 text-[8px] leading-4 text-[#777]">
-              {selectedParticipant
-                ? `${selectedParticipant.name} dipilih. Pencarian dan filter tetap tersimpan saat detail ditutup.`
-                : `${visibleParticipants.length} dari ${participants.length} partisipan`}
-            </p>
-          </section>
-
-          {selectedParticipant && (
-            <div className="min-w-0">
-              <ParticipantDetails
-                participant={selectedParticipant}
-                onClose={closeDetails}
-                onRequestVerification={() => {
-                  setVerificationNotice(null);
-                  setConfirming(true);
-                }}
-                verificationNotice={verificationNotice}
-              />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+              <p className="text-xs text-[#666]">
+                Menampilkan {(currentPage - 1) * pageSize + 1}–
+                {Math.min(currentPage * pageSize, filteredRecords.length)} dari{" "}
+                {filteredRecords.length} hasil
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage(currentPage - 1)}
+                  className="min-h-9 border border-[#aaa] px-3 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Sebelumnya
+                </button>
+                <span className="text-xs">
+                  {currentPage} / {pageCount}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentPage >= pageCount}
+                  onClick={() => setPage(currentPage + 1)}
+                  className="min-h-9 border border-[#aaa] px-3 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Berikutnya
+                </button>
+              </div>
             </div>
-          )}
-        </div>
-      </div>
+          </>
+        )}
+      </section>
 
-      {selectedParticipant && confirming && (
-        <VerificationConfirmation
-          participant={selectedParticipant}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() => {
-            setConfirming(false);
-            setVerificationNotice(
-              "Integrasi verifikasi belum tersedia. Status partisipan tidak diubah."
-            );
-          }}
-        />
-      )}
-    </>
+      {selectedRecord && <DptDetails record={selectedRecord} />}
+
+      <AddDptForm election={election} records={records} />
+
+      <p className="text-xs leading-5 text-[#777]">
+        Aplikasi Validator tidak menyediakan penghapusan/koreksi DPT dan tidak
+        menampilkan surat suara. Penambahan DPT susulan dicatat oleh database
+        beserta petugas dan alasan.
+      </p>
+    </div>
   );
 }
