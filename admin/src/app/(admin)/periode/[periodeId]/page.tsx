@@ -3,11 +3,13 @@ import {
   ArrowUpRight,
   Check,
   CircleAlert,
+  Info,
   LockKeyhole,
   Pencil,
   Settings2,
+  Users,
 } from "lucide-react";
-import { getElection, getElections } from "@/lib/data/mock-repository";
+import { getElection, getElections } from "@/lib/data/admin-repository";
 import { getReadinessChecks } from "@/lib/domain/lifecycle";
 import { routes } from "@/lib/routes";
 import { Banner, ButtonLink, Card } from "@/components/ui";
@@ -18,10 +20,12 @@ export default async function PeriodDetailPage({
   params: Promise<{ periodeId: string }>;
 }) {
   const { periodeId } = await params;
-  const election = getElection(periodeId);
+  const [election, allElections] = await Promise.all([
+    getElection(periodeId),
+    getElections(),
+  ]);
   if (!election) notFound();
 
-  const allElections = getElections();
   const isDraft = election.status === "DRAFT";
   const checks = isDraft ? getReadinessChecks(election, allElections) : [];
   const allReady = checks.length > 0 && checks.every((check) => check.passed);
@@ -38,8 +42,8 @@ export default async function PeriodDetailPage({
         <h2>Ringkasan periode</h2>
         <p className="muted" style={{ marginTop: 6 }}>
           Data setiap periode terisolasi menggunakan{" "}
-          <code className="code-pill">{election.id}</code>. Riwayat periode
-          sebelumnya tidak memengaruhi kelayakan pemilih periode ini.
+          <code className="code-pill">{election.id}</code>. Status DPT dan
+          suara periode sebelumnya tidak memengaruhi periode ini.
         </p>
 
         <dl className="meta-list">
@@ -54,6 +58,10 @@ export default async function PeriodDetailPage({
           <div className="meta-row">
             <dt>Kandidat aktif</dt>
             <dd className="tabular-nums">{activeCandidates}</dd>
+          </div>
+          <div className="meta-row">
+            <dt>Total DPT terdaftar</dt>
+            <dd className="tabular-nums">{election.dptCount}</dd>
           </div>
           <div className="meta-row">
             <dt>Dibuat</dt>
@@ -79,18 +87,28 @@ export default async function PeriodDetailPage({
           )}
         </dl>
 
-        {isDraft && (
-          <div className="card-footer">
+        <div className="card-footer">
+          <div className="heading-actions">
+            {isDraft && (
+              <ButtonLink
+                href={routes.periode.ubah(election.id)}
+                variant="secondary"
+                size="sm"
+              >
+                <Pencil size={14} aria-hidden="true" />
+                <span>Ubah periode</span>
+              </ButtonLink>
+            )}
             <ButtonLink
-              href={routes.periode.ubah(election.id)}
+              href={routes.periode.dpt(election.id)}
               variant="secondary"
               size="sm"
             >
-              <Pencil size={14} aria-hidden="true" />
-              <span>Ubah informasi periode</span>
+              <Users size={14} aria-hidden="true" />
+              <span>Kelola DPT</span>
             </ButtonLink>
           </div>
-        )}
+        </div>
       </Card>
 
       <Card className="card-stretch">
@@ -112,9 +130,9 @@ export default async function PeriodDetailPage({
                 }
               >
                 {election.status === "OPEN" &&
-                  "Konfigurasi jabatan, kandidat, dan foto telah dibekukan selama periode OPEN. Admin hanya dapat melihat statistik partisipasi."}
+                  "Konfigurasi jabatan, kandidat, foto, dan impor massal DPT awal telah dibekukan. Validator/Admin masih dapat menambahkan DPT susulan, sementara perolehan suara dikunci hingga CLOSED."}
                 {election.status === "CLOSED" &&
-                  "Voting dan validasi baru telah dihentikan. Rekapitulasi hasil agregat dan ekspor CSV kini tersedia."}
+                  "Pemungutan suara dan penambahan DPT susulan telah dihentikan. Rekapitulasi hasil agregat dan ekspor CSV kini tersedia."}
                 {election.status === "LOCKED" &&
                   "Periode telah dikunci sebagai arsip historis. Data hanya dapat dibaca dan diekspor melalui operasi normal."}
               </Banner>
@@ -128,7 +146,7 @@ export default async function PeriodDetailPage({
                     variant="secondary"
                     size="sm"
                   >
-                    <span>Buka statistik partisipasi</span>
+                    <span>Buka statistik turnout</span>
                     <ArrowUpRight size={14} aria-hidden="true" />
                   </ButtonLink>
                 )}
@@ -187,6 +205,15 @@ export default async function PeriodDetailPage({
                 </div>
               ))}
             </div>
+
+            {election.dptCount === 0 && (
+              <div style={{ marginTop: 14 }}>
+                <Banner tone="info" icon={<Info size={16} />}>
+                  Disarankan mengimpor DPT awal sebelum membuka periode agar
+                  pemilih terdaftar dapat langsung masuk bilik suara.
+                </Banner>
+              </div>
+            )}
 
             <div className="card-footer">
               <span

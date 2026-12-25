@@ -1,6 +1,12 @@
-import { Info, LogIn, ShieldCheck, Sprout } from "lucide-react";
-import { signInDemo } from "@/lib/auth-actions";
-import { Banner, Button } from "@/components/ui";
+import { Suspense } from "react";
+import {
+  LockKeyhole,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sprout,
+} from "lucide-react";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { AdminLoginButton } from "@/components/domain/admin-login-button";
 
 export default function LoginPage() {
   return (
@@ -20,17 +26,50 @@ export default function LoginPage() {
           <p className="eyebrow">Panel Admin / Main</p>
           <h1>Mengelola pemilu dengan jernih dan terarah.</h1>
           <p>
-            Panel administrasi SORA membantu KMK menyiapkan periode, jabatan,
-            kandidat, allowlist Validator, pemantauan partisipasi, serta
-            rekapitulasi agregat secara transparan.
+            Pusat kendali pemilihan digital Keluarga Mahasiswa Katolik ITERA
+            untuk menyiapkan periode, jabatan, kandidat, impor DPT awal,
+            allowlist Validator, serta rekapitulasi agregat yang transparan.
           </p>
+
+          <ul className="login-features">
+            <li>
+              <span className="login-feature-icon" aria-hidden="true">
+                <SlidersHorizontal size={15} />
+              </span>
+              <span>
+                Konfigurasi jabatan, kandidat, foto, dan impor DPT awal khusus
+                pada status DRAFT.
+              </span>
+            </li>
+            <li>
+              <span className="login-feature-icon" aria-hidden="true">
+                <ShieldCheck size={15} />
+              </span>
+              <span>
+                Allowlist staf & Validator (DPT susulan) dan audit tindakan
+                administratif yang terpantau.
+              </span>
+            </li>
+            <li>
+              <span className="login-feature-icon" aria-hidden="true">
+                <LockKeyhole size={15} />
+              </span>
+              <span>
+                Pemisahan ketat data DPT dari isi surat suara anonim dan ekspor
+                CSV terpisah.
+              </span>
+            </li>
+          </ul>
         </div>
 
         <p className="login-footer">© 2026 Keluarga Mahasiswa Katolik ITERA</p>
       </section>
 
       <section className="login-access">
-        <div className="login-box">
+        <div className="login-theme-wrap">
+          <ThemeToggle />
+        </div>
+        <div className="login-card">
           <div className="brand login-mobile-brand">
             <span className="brand-mark">
               <Sprout size={20} aria-hidden="true" />
@@ -45,22 +84,16 @@ export default function LoginPage() {
           <h1>Masuk ke panel Admin</h1>
           <p className="muted">
             Gunakan akun Google yang telah terdaftar sebagai Admin/Main aktif
-            pada sistem.
+            pada allowlist staf SORA KMK.
           </p>
 
-          <div style={{ marginTop: 20 }}>
-            <Banner tone="info" icon={<Info size={16} />}>
-              Saat ini berjalan dalam mode frontend demo lokal (autentikasi
-              Supabase aktif pada tahap integrasi backend).
-            </Banner>
-          </div>
-
-          <form action={signInDemo}>
-            <Button className="google-button" type="submit">
-              <LogIn size={18} aria-hidden="true" />
-              <span>Masuk dengan Google (Demo)</span>
-            </Button>
-          </form>
+          <Suspense
+            fallback={
+              <div className="skeleton" style={{ height: 46, marginTop: 24 }} />
+            }
+          >
+            <AdminLoginButton />
+          </Suspense>
 
           <div className="access-note">
             <ShieldCheck size={18} aria-hidden="true" />

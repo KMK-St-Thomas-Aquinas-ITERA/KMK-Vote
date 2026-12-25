@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { ArrowUpRight, BarChart3, ShieldCheck } from "lucide-react";
-import { getElection, getResults } from "@/lib/data/mock-repository";
+import { ArrowUpRight, Award, BarChart3, ShieldCheck } from "lucide-react";
+import { getElection, getResults } from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
 import {
   Badge,
@@ -24,7 +24,7 @@ export default async function ResultsPage({
   params: Promise<{ periodeId: string }>;
 }) {
   const { periodeId } = await params;
-  const election = getElection(periodeId);
+  const election = await getElection(periodeId);
   if (!election) notFound();
   if (election.status === "DRAFT" || election.status === "OPEN") {
     return (
@@ -40,7 +40,7 @@ export default async function ResultsPage({
     redirect(routes.periode.arsip(election.id));
   }
 
-  const results = getResults(election.id) ?? [];
+  const results = await getResults(election.id);
 
   return (
     <>
@@ -73,10 +73,10 @@ export default async function ResultsPage({
       ) : (
         <div className="grid-2">
           {results.map((result) => {
-            const topVotes = Math.max(
-              0,
-              ...result.candidates.map((item) => item.votes),
+            const ranked = [...result.candidates].sort(
+              (a, b) => b.votes - a.votes,
             );
+            const topVotes = ranked[0]?.votes ?? 0;
             return (
               <Card key={result.positionId}>
                 <div className="card-header" style={{ marginBottom: 4 }}>
@@ -91,7 +91,7 @@ export default async function ResultsPage({
                 </p>
 
                 <div className="result-list">
-                  {result.candidates.map((candidate) => {
+                  {ranked.map((candidate, index) => {
                     const isLeading =
                       result.totalVotes > 0 && candidate.votes === topVotes;
                     return (
@@ -101,6 +101,16 @@ export default async function ResultsPage({
                       >
                         <header>
                           <span className="result-name">
+                            <span
+                              className={`rank-pill ${isLeading ? "rank-pill-leading" : ""}`.trim()}
+                              aria-label={`Peringkat ${index + 1}`}
+                            >
+                              {isLeading ? (
+                                <Award size={13} aria-hidden="true" />
+                              ) : (
+                                `#${index + 1}`
+                              )}
+                            </span>
                             <span>{candidate.candidateName}</span>
                             {isLeading && <Badge status="open">Tertinggi</Badge>}
                           </span>

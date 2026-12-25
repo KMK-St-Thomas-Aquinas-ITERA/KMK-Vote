@@ -1,11 +1,11 @@
 import { Plus } from "lucide-react";
-import { getElections } from "@/lib/data/mock-repository";
+import { getElections } from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
 import { ButtonLink, PageHeading } from "@/components/ui";
 import { PeriodeTable } from "@/components/domain/periode-table";
 
-export default function PeriodePage() {
-  const elections = getElections();
+export default async function PeriodePage() {
+  const elections = await getElections();
 
   return (
     <>

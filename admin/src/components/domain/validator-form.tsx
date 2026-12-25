@@ -5,7 +5,14 @@ import { CircleAlert } from "lucide-react";
 import { createStaffAction } from "@/lib/actions";
 import type { ActionState } from "@/lib/domain/types";
 import { routes } from "@/lib/routes";
-import { Banner, Button, ButtonLink, Input } from "@/components/ui";
+import {
+  Banner,
+  Button,
+  ButtonLink,
+  Input,
+  Select,
+  Textarea,
+} from "@/components/ui";
 
 const initialState: ActionState = {};
 
@@ -23,17 +30,36 @@ export function ValidatorForm() {
         </Banner>
       )}
 
-      <Input
-        name="email"
-        label="Email Validator"
-        type="email"
-        autoComplete="email"
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        placeholder="validator@kmk.itera.ac.id"
-        hint="Email akan dinormalisasi ke huruf kecil. Penambahan ke allowlist tidak membuat akun autentikasi otomatis."
-        required
+      <div className="form-row-2">
+        <Input
+          name="email"
+          label="Email Staf"
+          type="email"
+          autoComplete="email"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="validator@student.itera.ac.id"
+          hint="Email otomatis dinormalisasi ke huruf kecil."
+          required
+        />
+
+        <Select
+          name="role"
+          label="Role"
+          defaultValue="VALIDATOR"
+          hint="VALIDATOR hanya dapat memantau DPT & menambah DPT susulan."
+          required
+        >
+          <option value="VALIDATOR">VALIDATOR</option>
+          <option value="ADMIN">ADMIN</option>
+        </Select>
+      </div>
+
+      <Textarea
+        name="reason"
+        label="Catatan penugasan (opsional)"
+        placeholder="Contoh: Panitia meja registrasi DPT susulan hari-H"
       />
 
       <div className="form-actions">
@@ -41,7 +67,7 @@ export function ValidatorForm() {
           Batal
         </ButtonLink>
         <Button type="submit" disabled={isPending}>
-          {isPending ? "Menyimpan..." : "Simpan Validator"}
+          {isPending ? "Menyimpan..." : "Simpan Staf"}
         </Button>
       </div>
     </form>

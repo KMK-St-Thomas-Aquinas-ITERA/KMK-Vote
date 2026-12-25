@@ -7,25 +7,34 @@ import { Button, Select, Table } from "@/components/ui";
 
 const PAGE_SIZE = 10;
 
-type ActionGroup = "lifecycle" | "config" | "staff" | "export";
+type ActionGroup = "lifecycle" | "dpt" | "staff" | "export" | "other";
 
-function deriveActionGroup(action: string): ActionGroup {
-  const normalized = action.toLowerCase();
+function deriveActionGroup(entry: AuditEntry): ActionGroup {
+  const raw = entry.rawAction.toUpperCase();
+  const normalized = entry.action.toLowerCase();
   if (
+    raw.includes("TRANSITION_ELECTION") ||
     normalized.includes("membuka") ||
     normalized.includes("menutup") ||
-    normalized.includes("mengunci") ||
-    normalized.includes("status")
+    normalized.includes("mengunci")
   ) {
     return "lifecycle";
   }
-  if (normalized.includes("validator") || normalized.includes("staf")) {
+  if (raw.includes("DPT") || normalized.includes("dpt")) {
+    return "dpt";
+  }
+  if (
+    raw.includes("STAFF") ||
+    raw.includes("BOOTSTRAP") ||
+    normalized.includes("staf") ||
+    normalized.includes("validator")
+  ) {
     return "staff";
   }
-  if (normalized.includes("ekspor") || normalized.includes("csv")) {
+  if (raw.includes("EXPORT") || normalized.includes("ekspor")) {
     return "export";
   }
-  return "config";
+  return "other";
 }
 
 export function AuditTable({
@@ -53,13 +62,15 @@ export function AuditTable({
       const matchesActor = actorFilter === "ALL" || entry.actor === actorFilter;
       const matchesGroup =
         actionGroupFilter === "ALL" ||
-        deriveActionGroup(entry.action) === actionGroupFilter;
+        deriveActionGroup(entry) === actionGroupFilter;
       const matchesQuery =
         !q ||
         entry.action.toLowerCase().includes(q) ||
+        entry.rawAction.toLowerCase().includes(q) ||
         entry.target.toLowerCase().includes(q) ||
         entry.actor.toLowerCase().includes(q) ||
-        electionLabel.toLowerCase().includes(q);
+        electionLabel.toLowerCase().includes(q) ||
+        (entry.reason ?? "").toLowerCase().includes(q);
       return matchesActor && matchesGroup && matchesQuery;
     });
   }, [audits, electionNames, query, actorFilter, actionGroupFilter]);
@@ -83,8 +94,8 @@ export function AuditTable({
   }
 
   return (
-    <>
-      <search className="filter-row" aria-label="Filter audit log">
+    <div className="data-card">
+      <search className="data-card-toolbar" aria-label="Filter audit log">
         <div className="field search">
           <label className="field-label" htmlFor="audit-search">
             Cari audit
@@ -95,7 +106,7 @@ export function AuditTable({
               id="audit-search"
               type="search"
               className="input"
-              placeholder="Aksi, target, atau periode..."
+              placeholder="Aksi, NIM, target, atau periode..."
               autoCorrect="off"
               spellCheck={false}
               value={query}
@@ -134,8 +145,8 @@ export function AuditTable({
           }}
         >
           <option value="ALL">Semua aksi</option>
+          <option value="dpt">DPT</option>
           <option value="lifecycle">Lifecycle</option>
-          <option value="config">Konfigurasi</option>
           <option value="staff">Staf / Validator</option>
           <option value="export">Ekspor CSV</option>
         </Select>
@@ -194,7 +205,7 @@ export function AuditTable({
         </tbody>
       </Table>
 
-      <div className="pagination">
+      <div className="data-card-footer">
         <span>
           Menampilkan {pageItems.length} dari {filtered.length} entri audit
         </span>
@@ -220,6 +231,6 @@ export function AuditTable({
           </Button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

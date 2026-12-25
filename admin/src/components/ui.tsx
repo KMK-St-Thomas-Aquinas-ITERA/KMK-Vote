@@ -18,7 +18,9 @@ export type ButtonVariant =
   | "secondary"
   | "ghost"
   | "danger"
-  | "danger-solid";
+  | "danger-solid"
+  | "hero-primary"
+  | "hero-ghost";
 export type ButtonSize = "md" | "sm";
 
 function buttonClasses(variant: ButtonVariant, size: ButtonSize, className: string) {

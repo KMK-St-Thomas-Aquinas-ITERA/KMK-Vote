@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getElection } from "@/lib/data/mock-repository";
+import { getElection } from "@/lib/data/admin-repository";
 import { routes } from "@/lib/routes";
 import { Card, PageHeading } from "@/components/ui";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
@@ -12,7 +12,7 @@ export default async function EditCandidatePage({
   params: Promise<{ periodeId: string; jabatanId: string; kandidatId: string }>;
 }) {
   const { periodeId, jabatanId, kandidatId } = await params;
-  const election = getElection(periodeId);
+  const election = await getElection(periodeId);
   const position = election?.positions.find((item) => item.id === jabatanId);
   const candidate = position?.candidates.find((item) => item.id === kandidatId);
   if (!election || !position || !candidate) notFound();
@@ -39,7 +39,7 @@ export default async function EditCandidatePage({
       <PageHeading
         eyebrow={`Kandidat · ${position.name}`}
         title={`Ubah ${candidate.name}`}
-        description="Perbarui detail kandidat selama periode masih berstatus DRAFT."
+        description="Perbarui detail dan foto kandidat selama periode masih berstatus DRAFT."
       />
       <Card>
         <CandidateForm
@@ -54,6 +54,8 @@ export default async function EditCandidatePage({
             vision: candidate.vision,
             mission: candidate.mission,
             workProgram: candidate.workProgram,
+            photoPath: candidate.photoPath,
+            photoUrl: candidate.photoUrl,
             isActive: candidate.isActive,
           }}
           cancelHref={routes.periode.jabatan(election.id)}
