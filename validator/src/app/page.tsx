@@ -10,7 +10,11 @@ export const metadata: Metadata = {
   description: "Masuk ke dashboard DPT SORA KMK.",
 };
 
-export default function Home() {
+type HomeProps = {
+  searchParams: Promise<{ error?: string }>;
+};
+
+export default function Home({ searchParams }: HomeProps) {
   return (
     <Suspense
       fallback={
@@ -19,13 +23,16 @@ export default function Home() {
         </main>
       }
     >
-      <HomeContent />
+      <HomeContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function HomeContent() {
-  const staff = await getCurrentStaff();
+async function HomeContent({ searchParams }: HomeProps) {
+  const [{ error }, staff] = await Promise.all([
+    searchParams,
+    getCurrentStaff(),
+  ]);
 
   if (staff?.role) {
     redirect("/dashboard");
@@ -54,7 +61,7 @@ async function HomeContent() {
             <SignOutButton className="mt-4 min-h-10 border border-[#333] px-4 text-sm font-medium hover:bg-[#f4f4f4]" />
           </div>
         ) : (
-          <ValidatorLoginForm />
+          <ValidatorLoginForm error={error} />
         )}
 
         <p className="mt-6 border-t border-[#e5e5e5] pt-4 text-xs leading-5 text-[#777]">

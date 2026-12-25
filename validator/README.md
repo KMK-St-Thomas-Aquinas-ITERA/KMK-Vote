@@ -29,13 +29,19 @@ atau secret ke browser, `.env.local` yang di-commit, maupun repository.
 
 ## Akses petugas
 
-1. Akun harus tersedia di Supabase Auth dengan metode email/password.
+1. Aktifkan provider Google pada Supabase Auth dengan kredensial OAuth dari
+   Google Cloud. Pada konfigurasi Google OAuth client, authorized redirect URI
+   harus berupa callback Supabase Auth (`https://<project-ref>.supabase.co/auth/v1/callback`).
 2. Email yang sama harus terdaftar aktif pada `public.staff_access` dengan role
    `VALIDATOR` atau `ADMIN`.
-3. URL callback/origin aplikasi lokal dan deployment harus diizinkan pada
-   konfigurasi Supabase Auth.
+3. Pada Supabase Auth URL Configuration, izinkan `http://localhost:3020/auth/callback`
+   dan URL deployment `/auth/callback` sebagai redirect URL aplikasi.
 4. Otorisasi ditegakkan kembali di server dan oleh RLS/RPC; status login saja
    tidak memberikan akses ke dashboard.
+
+Validator menerima email Google mana pun yang terdaftar aktif di `staff_access`;
+tidak ada pembatasan domain mahasiswa. Password Google tidak diminta atau
+disimpan oleh aplikasi.
 
 ## Database
 
