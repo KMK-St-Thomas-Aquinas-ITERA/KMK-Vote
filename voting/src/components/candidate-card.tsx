@@ -26,6 +26,7 @@ export function CandidateCard({
   onSelect: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const inputId = `${name}-${candidate.id}`;
   const hasDetails = Boolean(candidate.vision || candidate.missions.length > 0 || candidate.workProgram);
 
@@ -34,15 +35,20 @@ export function CandidateCard({
       className={`rounded-control border p-4 transition-colors ${selected ? "border-brand bg-brand-soft/60" : "border-transparent bg-canvas"}`}
     >
       <label htmlFor={inputId} className="flex cursor-pointer items-center gap-4">
-        {candidate.photoUrl ? (
+        {candidate.photoUrl && !photoFailed ? (
           // eslint-disable-next-line @next/next/no-img-element -- URL publik dari Supabase Storage candidate-photos
-          <img src={candidate.photoUrl} alt="" className="h-[72px] w-16 shrink-0 rounded-control object-cover" />
+          <img
+            src={candidate.photoUrl}
+            alt=""
+            onError={() => setPhotoFailed(true)}
+            className="h-[72px] w-16 shrink-0 rounded-control object-cover"
+          />
         ) : (
           <span className="grid h-[72px] w-16 shrink-0 place-items-center rounded-control bg-sunken font-serif text-lg text-brand" aria-hidden>
             {initials(candidate.name)}
           </span>
         )}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
           {candidate.number !== null && (
             <span className="text-xs text-ink-2">NOMOR {String(candidate.number).padStart(2, "0")}</span>
           )}
@@ -76,7 +82,7 @@ export function CandidateCard({
             {open ? "Tutup visi & misi" : "Lihat visi & misi →"}
           </button>
           {open && (
-            <div className="mt-3 ml-20 flex flex-col gap-2 text-xs leading-relaxed text-ink">
+            <div className="mt-3 ml-20 flex flex-col gap-2 text-xs leading-relaxed text-ink wrap-anywhere">
               {candidate.vision && (
                 <p>
                   <span className="font-semibold">Visi. </span>

@@ -80,9 +80,9 @@ export function VoterBadge({ status }: { status: VoterStatus }) {
 export function PageIntro({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs text-ink-2">{eyebrow}</p>
-      <h1 className="font-serif text-[28px] leading-snug text-ink">{title}</h1>
-      {children && <p className="text-sm leading-relaxed text-ink-2">{children}</p>}
+      <p className="text-xs text-ink-2 wrap-anywhere">{eyebrow}</p>
+      <h1 className="font-serif text-[28px] leading-snug text-ink wrap-anywhere">{title}</h1>
+      {children && <p className="text-sm leading-relaxed text-ink-2 wrap-anywhere">{children}</p>}
     </div>
   );
 }
@@ -90,7 +90,7 @@ export function PageIntro({ eyebrow, title, children }: { eyebrow: string; title
 export function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h2 className="font-serif text-lg text-ink">{children}</h2>
+      <h2 className="min-w-0 font-serif text-lg text-ink wrap-anywhere">{children}</h2>
       {aside}
     </div>
   );

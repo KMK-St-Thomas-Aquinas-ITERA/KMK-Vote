@@ -1,6 +1,7 @@
 // API layer aplikasi Voting terhubung ke Supabase Auth, PostgREST, Storage, dan RPC.
 // Mengikuti kontrak database di supabase/migrations/* dan docs/DATABASE.md.
 
+import { isAuthRetryableFetchError, type AuthError } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { extractNim, fallbackDisplayName, INVALID_EMAIL_MESSAGE, normalizeEmail } from "./identity";
 import type {
@@ -17,6 +18,7 @@ import type {
 } from "./types";
 
 const CANDIDATE_PHOTOS_BUCKET = "candidate-photos";
+const NETWORK_MESSAGE = "Koneksi terputus. Periksa internetmu lalu coba lagi.";
 
 export type VotingErrorCode =
   | "NETWORK"
@@ -140,6 +142,9 @@ export function mapRpcError(error: unknown): VotingError {
       message || "Terdapat pilihan kandidat atau jabatan yang tidak valid.",
     );
   }
+  if (message.includes("Pemungutan suara ditolak")) {
+    return new VotingError("NOT_ELIGIBLE", "Pemungutan suara sudah ditutup. Suaramu tidak terkirim.");
+  }
   if (
     message.includes("tidak terdaftar") ||
     message.includes("belum terdaftar") ||
@@ -157,7 +162,12 @@ export function mapRpcError(error: unknown): VotingError {
     return new VotingError("AUTH", "Sesi kamu tidak valid. Silakan masuk kembali.");
   }
 
-  return new VotingError("NETWORK", "Koneksi terputus.");
+  return new VotingError("NETWORK", NETWORK_MESSAGE);
+}
+
+/** Server auth tidak terjangkau (offline, timeout, 5xx, 429) bukan berarti sesi berakhir. */
+function isConnectionError(error: AuthError): boolean {
+  return isAuthRetryableFetchError(error) || error.status === 429 || (error.status ?? 0) >= 500;
 }
 
 export function parseMissionLines(mission: string | null): string[] {
@@ -239,7 +249,9 @@ export async function signInWithGoogle(): Promise<{ ok: true } | { ok: false; me
 
 export async function signOut(): Promise<void> {
   const supabase = createClient();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  // Saat offline, signOut global gagal dan sesi tertinggal di perangkat; hapus sesi lokalnya.
+  if (error) await supabase.auth.signOut({ scope: "local" });
 }
 
 /**
@@ -250,6 +262,7 @@ export async function signOut(): Promise<void> {
 export async function getVoterContext(): Promise<VoterContext | null> {
   const supabase = createClient();
   const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError && isConnectionError(userError)) throw new VotingError("NETWORK", NETWORK_MESSAGE);
   if (userError || !userData.user) return null;
 
   const email = normalizeEmail(userData.user.email ?? "");

@@ -8,6 +8,9 @@ import { Footer } from "@/components/app-shell";
 import { getSession, signInWithGoogle } from "@/lib/voting/api";
 import { INVALID_EMAIL_MESSAGE } from "@/lib/voting/identity";
 
+// Parameter URL bisa diisi siapa saja; tampilkan hanya bila memang berbentuk alamat email.
+const EMAIL_SHAPE = /^[^\s@<>]{1,64}@[a-z0-9.-]{1,100}$/i;
+
 function MasukContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -15,7 +18,8 @@ function MasukContent() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const errorParam = searchParams.get("error");
-  const attemptedEmail = searchParams.get("email");
+  const emailParam = searchParams.get("email");
+  const attemptedEmail = emailParam && EMAIL_SHAPE.test(emailParam) ? emailParam : null;
 
   const queryError =
     errorParam === "invalid_email"
@@ -82,7 +86,7 @@ function MasukContent() {
             Masuk dengan Google ITERA
           </Button>
           {attemptedEmail && errorParam === "invalid_email" ? (
-            <p className="text-xs text-danger">Kamu mencoba masuk dengan {attemptedEmail}.</p>
+            <p className="text-xs text-danger wrap-anywhere">Kamu mencoba masuk dengan {attemptedEmail}.</p>
           ) : (
             <p className="text-xs text-ink-2">Hanya email @student.itera.ac.id yang dapat masuk.</p>
           )}
@@ -90,7 +94,7 @@ function MasukContent() {
 
         <div className="flex gap-3 border-t border-line pt-5 text-xs leading-relaxed text-ink-2">
           <ShieldCheck className="size-[18px] shrink-0 text-ink-2" aria-hidden />
-          Pilihanmu rahasia dan terpisah dari identitasmu.
+          Pilihanmu disimpan terpisah dari data dirimu.
         </div>
       </main>
       <Footer />
