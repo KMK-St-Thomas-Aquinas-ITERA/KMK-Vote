@@ -46,7 +46,7 @@ async function HomeContent({ searchParams }: HomeProps) {
         </p>
         <h1 className="mt-3 text-2xl font-semibold">Masuk sebagai petugas</h1>
         <p className="mt-2 text-sm leading-6 text-[#666]">
-          Gunakan akun Supabase Auth yang terdaftar aktif sebagai Validator atau
+          Gunakan akun Google yang terdaftar aktif sebagai Validator atau
           Admin.
         </p>
 

@@ -499,9 +499,11 @@ export function DptDashboard({
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="text-xs font-medium">
+          <label htmlFor="dpt-search" className="text-xs font-medium">
             Cari NIM atau nama
             <input
+              id="dpt-search"
+              name="search"
               type="search"
               value={search}
               onChange={(event) => updateFilter(setSearch, event.target.value)}
@@ -509,9 +511,11 @@ export function DptDashboard({
               className="mt-1 min-h-10 w-full border border-[#cfcfcf] px-3 text-sm font-normal"
             />
           </label>
-          <label className="text-xs font-medium">
+          <label htmlFor="dpt-filter-cohort" className="text-xs font-medium">
             Angkatan
             <select
+              id="dpt-filter-cohort"
+              name="cohort"
               value={cohortFilter}
               onChange={(event) => updateFilter(setCohortFilter, event.target.value)}
               className="mt-1 min-h-10 w-full border border-[#cfcfcf] bg-white px-3 text-sm font-normal"
@@ -527,9 +531,11 @@ export function DptDashboard({
               ))}
             </select>
           </label>
-          <label className="text-xs font-medium">
+          <label htmlFor="dpt-filter-faculty" className="text-xs font-medium">
             Fakultas
             <select
+              id="dpt-filter-faculty"
+              name="faculty"
               value={facultyFilter}
               onChange={(event) => updateFilter(setFacultyFilter, event.target.value)}
               className="mt-1 min-h-10 w-full border border-[#cfcfcf] bg-white px-3 text-sm font-normal"
@@ -545,9 +551,11 @@ export function DptDashboard({
               ))}
             </select>
           </label>
-          <label className="text-xs font-medium">
+          <label htmlFor="dpt-filter-prodi" className="text-xs font-medium">
             Program studi
             <select
+              id="dpt-filter-prodi"
+              name="study_program"
               value={studyProgramFilter}
               onChange={(event) =>
                 updateFilter(setStudyProgramFilter, event.target.value)
@@ -565,9 +573,11 @@ export function DptDashboard({
               ))}
             </select>
           </label>
-          <label className="text-xs font-medium">
+          <label htmlFor="dpt-filter-source" className="text-xs font-medium">
             Sumber DPT
             <select
+              id="dpt-filter-source"
+              name="source"
               value={sourceFilter}
               onChange={(event) => {
                 setSourceFilter(event.target.value as SourceFilter);
@@ -581,9 +591,11 @@ export function DptDashboard({
               <option value="ADMIN_ADDED">Susulan Admin</option>
             </select>
           </label>
-          <label className="text-xs font-medium">
+          <label htmlFor="dpt-filter-status" className="text-xs font-medium">
             Status memilih
             <select
+              id="dpt-filter-status"
+              name="status"
               value={statusFilter}
               onChange={(event) => {
                 setStatusFilter(event.target.value as StatusFilter);

@@ -1,15 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
-import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 export async function createClient() {
-  await io();
   const cookieStore = await cookies();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: { name: "sb-sora-admin-auth" },
       cookies: {
         getAll() {
           return cookieStore.getAll();
