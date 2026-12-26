@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3020",
+    "dev": "node -e \"const {spawnSync}=require('child_process');process.env.NODE_OPTIONS=[process.env.NODE_OPTIONS,'--max-http-header-size=32768'].filter(Boolean).join(' ');process.exit(spawnSync(process.execPath,[require.resolve('next/dist/bin/next'),'dev','--port','3020'],{stdio:'inherit'}).status??0)\"",
     "build": "next build",
-    "start": "next start --port 3020",
+    "start": "node -e \"const {spawnSync}=require('child_process');process.env.NODE_OPTIONS=[process.env.NODE_OPTIONS,'--max-http-header-size=32768'].filter(Boolean).join(' ');process.exit(spawnSync(process.execPath,[require.resolve('next/dist/bin/next'),'start','--port','3020'],{stdio:'inherit'}).status??0)\"",
     "lint": "eslint",
     "typecheck": "tsc --noEmit"
   },
