@@ -35,8 +35,8 @@ export function CandidateCard({
     <div
       className={`rounded-control border p-4 transition-[background-color,border-color] duration-150 ${
         selected
-          ? "border-brand bg-brand-soft/45"
-          : "border-line bg-canvas/70 hover:border-line-strong hover:bg-canvas"
+          ? "border-coral-ink bg-brand-soft/80"
+          : "border-line bg-canvas/60 hover:border-line-strong hover:bg-canvas"
       }`}
     >
       <label htmlFor={inputId} className="flex cursor-pointer items-center gap-4">
@@ -50,7 +50,7 @@ export function CandidateCard({
           />
         ) : (
           <span
-            className="grid h-[72px] w-16 shrink-0 place-items-center rounded-tag bg-sunken font-serif text-lg font-medium text-brand"
+            className="grid h-[72px] w-16 shrink-0 place-items-center rounded-tag bg-header font-serif text-lg font-bold text-ink"
             aria-hidden
           >
             {initials(candidate.name)}
@@ -58,11 +58,11 @@ export function CandidateCard({
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
           {candidate.number !== null && (
-            <span className="text-xs font-medium text-ink-3 tabular-nums">
+            <span className="text-xs font-bold text-coral-ink tabular-nums">
               Nomor {String(candidate.number).padStart(2, "0")}
             </span>
           )}
-          <span className="text-[15px] font-medium leading-snug text-ink">{candidate.name}</span>
+          <span className="text-[15px] font-bold leading-snug text-ink">{candidate.name}</span>
           {candidate.profile && <span className="text-xs leading-relaxed text-ink-2">{candidate.profile}</span>}
         </span>
         <input
@@ -74,8 +74,8 @@ export function CandidateCard({
           className="peer sr-only"
         />
         <span
-          className={`grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand ${
-            selected ? "border-brand bg-brand" : "border-line-strong bg-surface"
+          className={`grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-coral-ink ${
+            selected ? "border-coral-ink bg-coral-ink" : "border-line-strong bg-surface"
           }`}
           aria-hidden
         >
@@ -89,12 +89,12 @@ export function CandidateCard({
             type="button"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:text-brand-hover"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-coral-ink hover:text-coral-hover"
           >
-            <span>{open ? "Tutup visi & misi" : "Lihat visi & misi"}</span>
+            <span>{open ? "Tutup visi & misi" : "Baca visi & misi"}</span>
             <ChevronDown
               className={`size-3.5 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
-              strokeWidth={1.5}
+              strokeWidth={1.75}
               aria-hidden
             />
           </button>
@@ -102,13 +102,13 @@ export function CandidateCard({
             <div className="mt-3 flex flex-col gap-2.5 text-xs leading-relaxed text-ink wrap-anywhere">
               {candidate.vision && (
                 <p>
-                  <span className="font-medium text-ink">Visi: </span>
+                  <span className="font-bold text-ink">Visi: </span>
                   <span className="text-ink-2">{candidate.vision}</span>
                 </p>
               )}
               {candidate.missions.length > 0 && (
                 <div>
-                  <p className="font-medium text-ink">Misi</p>
+                  <p className="font-bold text-ink">Misi</p>
                   <ul className="mt-1 list-disc space-y-1 pl-4 text-ink-2">
                     {candidate.missions.map((m, idx) => (
                       <li key={`${candidate.id}-m-${idx}`}>{m}</li>
@@ -118,7 +118,7 @@ export function CandidateCard({
               )}
               {candidate.workProgram && (
                 <p>
-                  <span className="font-medium text-ink">Program kerja: </span>
+                  <span className="font-bold text-ink">Program kerja: </span>
                   <span className="text-ink-2">{candidate.workProgram}</span>
                 </p>
               )}
