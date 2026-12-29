@@ -31,11 +31,16 @@ function BerandaContent() {
     redirectWhenSignedOut: false,
   });
   const hasVoted = data?.election?.status === "OPEN" && data.participant?.status === "VOTED";
+  const readyToVote =
+    data?.election?.status === "OPEN" &&
+    data.inDpt &&
+    data.participant?.status === "BELUM_MEMILIH";
 
-  // VOT-FR-04: yang sudah memilih langsung ke /selesai.
+  // VOT-FR-03/04: pemilih DPT aktif langsung diarahkan ke surat suara; yang sudah memilih langsung ke /selesai.
   useEffect(() => {
     if (hasVoted) router.replace("/selesai");
-  }, [hasVoted, router]);
+    else if (readyToVote) router.replace("/surat-suara");
+  }, [hasVoted, readyToVote, router]);
 
   if (unauthenticated) {
     return <LoginView fallbackError={authError} />;
@@ -50,10 +55,10 @@ function BerandaContent() {
       </AppShell>
     );
   }
-  if (!data || hasVoted) {
+  if (!data || hasVoted || readyToVote) {
     return (
       <AppShell>
-        <Spinner />
+        <Spinner label={readyToVote ? "Membuka surat suara" : "Memuat"} />
       </AppShell>
     );
   }

@@ -237,6 +237,23 @@ export default function SuratSuaraPage() {
         Pilih 1 kandidat untuk setiap jabatan, lalu klik Tinjau pilihan di bagian bawah.
       </PageIntro>
 
+      {participant && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface px-4 py-3 text-xs">
+          <div className="min-w-0">
+            <span className="font-bold text-ink">{participant.fullName}</span>
+            <span className="mx-1.5 text-ink-3">·</span>
+            <span className="font-bold text-ink-2 tabular-nums">{participant.nim}</span>
+            {participant.studyProgram && (
+              <>
+                <span className="mx-1.5 text-ink-3">·</span>
+                <span className="text-ink-2">{participant.studyProgram}</span>
+              </>
+            )}
+          </div>
+          <span className="font-bold text-open-text">Terdaftar DPT</span>
+        </div>
+      )}
+
       {submitError ? (
         <Banner tone="error">{submitError}</Banner>
       ) : showMissing && missing.length > 0 ? (

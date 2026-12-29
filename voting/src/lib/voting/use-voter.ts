@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/utils/supabase/client";
 import { getVoterContext, signOut, VotingError } from "./api";
 import type { VoterContext } from "./types";
 
@@ -10,8 +11,31 @@ type Result =
   | { unauthenticated: true; authError?: "invalid_email" }
   | { error: string };
 
+async function consumeOAuthCodeIfPresent(): Promise<void> {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get("code");
+  if (!code) return;
+
+  const supabase = createClient();
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      await supabase.auth.exchangeCodeForSession(code).catch(() => {});
+    }
+  } finally {
+    url.searchParams.delete("code");
+    url.searchParams.delete("state");
+    const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState({}, "", cleanUrl);
+  }
+}
+
 async function fetchVoter(): Promise<Result> {
   try {
+    await consumeOAuthCodeIfPresent();
     const context = await getVoterContext();
     if (!context) return { unauthenticated: true };
     return { data: context };
