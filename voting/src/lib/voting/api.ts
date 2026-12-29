@@ -231,7 +231,7 @@ export async function signInWithGoogle(): Promise<{ ok: true } | { ok: false; me
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
-      redirectTo: `${window.location.origin}/sora/auth/callback`,
+      redirectTo: `${window.location.origin}/sora/auth/callback/`,
       queryParams: {
         prompt: "select_account",
       },

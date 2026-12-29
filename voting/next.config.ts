@@ -7,21 +7,31 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
 ];
 
+const isStaticExport = process.env.BUILD_TARGET === "static";
+
 const nextConfig: NextConfig = {
   basePath: "/sora",
+  trailingSlash: true,
   poweredByHeader: false,
-  redirects() {
-    return [{ source: "/", destination: "/sora", basePath: false, permanent: false }];
-  },
-  headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
-  },
+  ...(isStaticExport
+    ? {
+        output: "export",
+        images: { unoptimized: true },
+      }
+    : {
+        redirects() {
+          return [{ source: "/", destination: "/sora/", basePath: false, permanent: false }];
+        },
+        headers() {
+          return [{ source: "/:path*", headers: securityHeaders }];
+        },
+        cacheComponents: true,
+        partialPrefetching: true,
+      }),
   experimental: {
     agentFeedback: true,
     agentUpgrade: "security",
   },
-  cacheComponents: true,
-  partialPrefetching: true,
   reactCompiler: true,
   turbopack: {
     rules: {

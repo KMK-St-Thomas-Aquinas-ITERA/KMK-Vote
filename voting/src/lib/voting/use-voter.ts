@@ -62,7 +62,7 @@ export function useVoter() {
   const logout = useCallback(async () => {
     await signOut();
     // Muat ulang penuh agar data pemilih tidak tersisa di halaman yang disimpan Next.
-    window.location.replace("/sora/masuk");
+    window.location.replace("/sora/masuk/");
   }, []);
 
   return { data, error, reloading, reload, logout };
