@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { Candidate } from "@/lib/voting/types";
 
 function initials(name: string) {
@@ -32,7 +33,11 @@ export function CandidateCard({
 
   return (
     <div
-      className={`rounded-control border p-4 transition-colors ${selected ? "border-brand bg-brand-soft/60" : "border-transparent bg-canvas"}`}
+      className={`rounded-control border p-4 transition-[background-color,border-color] duration-150 ${
+        selected
+          ? "border-brand bg-brand-soft/45"
+          : "border-line bg-canvas/70 hover:border-line-strong hover:bg-canvas"
+      }`}
     >
       <label htmlFor={inputId} className="flex cursor-pointer items-center gap-4">
         {candidate.photoUrl && !photoFailed ? (
@@ -41,18 +46,23 @@ export function CandidateCard({
             src={candidate.photoUrl}
             alt=""
             onError={() => setPhotoFailed(true)}
-            className="h-[72px] w-16 shrink-0 rounded-control object-cover"
+            className="h-[72px] w-16 shrink-0 rounded-tag object-cover"
           />
         ) : (
-          <span className="grid h-[72px] w-16 shrink-0 place-items-center rounded-control bg-sunken font-serif text-lg text-brand" aria-hidden>
+          <span
+            className="grid h-[72px] w-16 shrink-0 place-items-center rounded-tag bg-sunken font-serif text-lg font-medium text-brand"
+            aria-hidden
+          >
             {initials(candidate.name)}
           </span>
         )}
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+        <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
           {candidate.number !== null && (
-            <span className="text-xs text-ink-2">NOMOR {String(candidate.number).padStart(2, "0")}</span>
+            <span className="text-xs font-medium text-ink-3 tabular-nums">
+              Nomor {String(candidate.number).padStart(2, "0")}
+            </span>
           )}
-          <span className="text-sm font-semibold text-ink">{candidate.name}</span>
+          <span className="text-[15px] font-medium leading-snug text-ink">{candidate.name}</span>
           {candidate.profile && <span className="text-xs leading-relaxed text-ink-2">{candidate.profile}</span>}
         </span>
         <input
@@ -64,7 +74,9 @@ export function CandidateCard({
           className="peer sr-only"
         />
         <span
-          className={`grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand ${selected ? "border-brand bg-brand" : "border-line-strong bg-surface"}`}
+          className={`grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand ${
+            selected ? "border-brand bg-brand" : "border-line-strong bg-surface"
+          }`}
           aria-hidden
         >
           {selected && <span className="size-2 rounded-full bg-surface" />}
@@ -72,39 +84,47 @@ export function CandidateCard({
       </label>
 
       {hasDetails && (
-        <>
+        <div className="mt-3 border-t border-line pt-2.5 pl-20">
           <button
             type="button"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
-            className="mt-2 ml-20 text-xs font-semibold text-brand hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:text-brand-hover"
           >
-            {open ? "Tutup visi & misi" : "Lihat visi & misi →"}
+            <span>{open ? "Tutup visi & misi" : "Lihat visi & misi"}</span>
+            <ChevronDown
+              className={`size-3.5 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+              strokeWidth={1.5}
+              aria-hidden
+            />
           </button>
           {open && (
-            <div className="mt-3 ml-20 flex flex-col gap-2 text-xs leading-relaxed text-ink wrap-anywhere">
+            <div className="mt-3 flex flex-col gap-2.5 text-xs leading-relaxed text-ink wrap-anywhere">
               {candidate.vision && (
                 <p>
-                  <span className="font-semibold">Visi. </span>
-                  {candidate.vision}
+                  <span className="font-medium text-ink">Visi: </span>
+                  <span className="text-ink-2">{candidate.vision}</span>
                 </p>
               )}
               {candidate.missions.length > 0 && (
-                <ul className="list-disc space-y-1 pl-4 text-ink-2">
-                  {candidate.missions.map((m, idx) => (
-                    <li key={`${candidate.id}-m-${idx}`}>{m}</li>
-                  ))}
-                </ul>
+                <div>
+                  <p className="font-medium text-ink">Misi</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-4 text-ink-2">
+                    {candidate.missions.map((m, idx) => (
+                      <li key={`${candidate.id}-m-${idx}`}>{m}</li>
+                    ))}
+                  </ul>
+                </div>
               )}
               {candidate.workProgram && (
-                <p className="text-ink-2">
-                  <span className="font-semibold text-ink">Program kerja. </span>
-                  {candidate.workProgram}
+                <p>
+                  <span className="font-medium text-ink">Program kerja: </span>
+                  <span className="text-ink-2">{candidate.workProgram}</span>
                 </p>
               )}
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );

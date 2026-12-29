@@ -99,7 +99,7 @@ export default function SuratSuaraPage() {
   if (!data || !election || !positions) {
     return (
       <AppShell>
-        <Spinner label="Membuka surat suara…" />
+        <Spinner label="Membuka surat suara" />
       </AppShell>
     );
   }
@@ -181,18 +181,23 @@ export default function SuratSuaraPage() {
   if (submitError === "network") {
     return (
       <AppShell status={election.status} onSignOut={logout}>
-        <PageIntro eyebrow={election.name.toUpperCase()} title="Koneksi terputus.">
-          Belum pasti suaramu tersimpan.
+        <PageIntro eyebrow={election.name} title="Koneksi terputus">
+          Status pengiriman suaramu belum dapat dipastikan.
         </PageIntro>
         {checkFailed && (
           <Banner tone="error">Status belum bisa diperiksa. Periksa koneksimu lalu coba lagi.</Banner>
         )}
-        <Card className="flex flex-col gap-4">
-          <CardTitle>Langkah berikutnya</CardTitle>
-          <Info className="size-6 text-brand" strokeWidth={1.5} aria-hidden />
-          <div className="flex flex-col gap-2">
-            <p className="font-serif text-base">Periksa status dulu.</p>
-            <p className="text-sm leading-relaxed text-ink-2">Jangan kirim ulang sebelum status diperiksa.</p>
+        <Card accent className="flex flex-col gap-5">
+          <div className="flex items-start gap-3.5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-control bg-sunken text-brand" aria-hidden>
+              <Info className="size-[18px]" strokeWidth={1.5} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <CardTitle>Periksa status terlebih dahulu</CardTitle>
+              <p className="mt-1 text-sm leading-relaxed text-ink-2">
+                Jangan mengirim ulang sebelum sistem memastikan apakah suaramu sudah tersimpan di database.
+              </p>
+            </div>
           </div>
           <Button onClick={checkStatus} loading={checking}>
             Periksa status
@@ -212,21 +217,24 @@ export default function SuratSuaraPage() {
       status={election.status}
       onSignOut={logout}
       bottomBar={
-        <section aria-label="Ringkasan pilihan" className="sticky bottom-0 z-10 border-t border-line bg-surface">
-          <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 py-4">
+        <section
+          aria-label="Ringkasan pilihan"
+          className="sticky bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur-xs"
+        >
+          <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-4 px-5 py-4 sm:px-6">
             <div>
-              <p className="text-sm font-semibold">
+              <p className="text-sm font-medium text-ink tabular-nums">
                 {filled} dari {positions.length} jabatan
               </p>
-              <p className="text-xs text-ink-2">sudah dipilih</p>
+              <p className="text-xs text-ink-3">Sudah dipilih</p>
             </div>
             <Button onClick={review}>Tinjau pilihan</Button>
           </div>
         </section>
       }
     >
-      <PageIntro eyebrow={`${election.name.toUpperCase()} · ${positions.length} JABATAN`} title="Surat suara">
-        Pilih tepat satu kandidat untuk setiap jabatan.
+      <PageIntro eyebrow={`${election.name} · ${positions.length} jabatan`} title="Surat suara">
+        Pilih tepat satu kandidat untuk setiap jabatan di bawah ini.
       </PageIntro>
 
       {submitError ? (
@@ -234,10 +242,10 @@ export default function SuratSuaraPage() {
       ) : showMissing && missing.length > 0 ? (
         <Banner tone="error">{missing.map((p) => p.name).join(", ")} belum dipilih.</Banner>
       ) : (
-        <Banner>Suara yang sudah dikirim tidak bisa diubah.</Banner>
+        <Banner>Pilihanmu disimpan anonim dan tidak dapat diubah setelah dikirim.</Banner>
       )}
 
-      {positions.map((pos) => {
+      {positions.map((pos, index) => {
         const isMissing = showMissing && !selections[pos.id];
         return (
           <section
@@ -246,13 +254,24 @@ export default function SuratSuaraPage() {
               sectionRefs.current[pos.id] = el;
             }}
             aria-labelledby={`jabatan-${pos.id}`}
-            className={`flex flex-col gap-3 rounded-card border bg-surface px-4 py-6 ${isMissing ? "border-danger" : "border-line"}`}
+            className={`paper-card flex flex-col gap-4 rounded-card border bg-surface p-6 ${
+              isMissing ? "border-danger" : "border-line"
+            }`}
           >
             <div className="flex items-center justify-between gap-3">
-              <h2 id={`jabatan-${pos.id}`} className="min-w-0 font-serif text-lg wrap-anywhere">
-                {pos.name}
-              </h2>
-              <span className={`shrink-0 text-xs ${isMissing ? "font-semibold text-danger" : "text-ink-2"}`}>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-tag bg-sunken text-xs font-medium tabular-nums text-ink-2">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <h2 id={`jabatan-${pos.id}`} className="min-w-0 font-serif text-lg font-medium text-ink wrap-anywhere">
+                  {pos.name}
+                </h2>
+              </div>
+              <span
+                className={`shrink-0 text-xs tabular-nums ${
+                  isMissing ? "font-medium text-danger" : selections[pos.id] ? "font-medium text-open-text" : "text-ink-3"
+                }`}
+              >
                 {isMissing ? "Belum dipilih" : selections[pos.id] ? "1 terpilih" : `${pos.candidates.length} kandidat`}
               </span>
             </div>
@@ -278,32 +297,36 @@ export default function SuratSuaraPage() {
           if (submitting) e.preventDefault();
         }}
         onClose={() => setConfirming(false)}
-        className="m-auto w-[calc(100%-3rem)] max-w-sm flex-col gap-4 rounded-card border border-line bg-surface p-6 text-ink shadow-xl backdrop:bg-ink/30 open:flex"
+        className="dialog-card m-auto w-[calc(100%-2.5rem)] max-w-md flex-col gap-5 rounded-card border border-line bg-surface p-6 text-ink backdrop:bg-ink/35 open:flex"
       >
-        <div className="flex items-start justify-between">
-          <span className="grid size-10 place-items-center rounded-control bg-sunken">
-            <CircleCheck className="size-5 text-brand" strokeWidth={1.5} aria-hidden />
-          </span>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-control bg-sunken text-brand" aria-hidden>
+              <CircleCheck className="size-[18px]" strokeWidth={1.5} />
+            </span>
+            <div>
+              <h2 id="konfirmasi-judul" className="font-serif text-xl font-medium leading-snug">
+                Kirim suara sekarang
+              </h2>
+              <p className="text-xs text-ink-2">Periksa kembali pilihanmu sebelum dikirim</p>
+            </div>
+          </div>
           <button
+            type="button"
             onClick={() => setConfirming(false)}
             disabled={submitting}
             aria-label="Tutup"
-            className="grid size-9 place-items-center rounded-control text-ink-2 hover:bg-sunken"
+            className="grid size-8 shrink-0 place-items-center rounded-control text-ink-2 transition-colors hover:bg-sunken hover:text-ink"
           >
-            <X className="size-5" aria-hidden />
+            <X className="size-4" strokeWidth={1.5} aria-hidden />
           </button>
         </div>
-        <div className="flex flex-col gap-2">
-          <h2 id="konfirmasi-judul" className="font-serif text-[22px]">
-            Kirim suara sekarang?
-          </h2>
-          <p className="text-sm leading-relaxed text-ink-2">Periksa lagi sebelum dikirim.</p>
-        </div>
-        <ul className="divide-y divide-line rounded-control bg-canvas px-4">
+
+        <ul className="divide-y divide-line rounded-control border border-line bg-canvas/80 px-4">
           {chosen.map(({ position, candidate }) => (
-            <li key={position.id} className="py-2.5">
-              <p className="text-xs text-ink-2">{position.name}</p>
-              <p className="text-sm font-semibold wrap-anywhere">
+            <li key={position.id} className="py-3">
+              <p className="text-xs text-ink-3">{position.name}</p>
+              <p className="mt-0.5 text-sm font-medium text-ink tabular-nums wrap-anywhere">
                 {candidate?.number !== null && candidate?.number !== undefined
                   ? `${String(candidate.number).padStart(2, "0")} · `
                   : ""}
@@ -312,13 +335,15 @@ export default function SuratSuaraPage() {
             </li>
           ))}
         </ul>
-        <Banner>Suara hanya bisa dikirim sekali.</Banner>
-        <div className="flex gap-2">
+
+        <Banner>Suara hanya dapat dikirim satu kali dan tidak bisa diubah.</Banner>
+
+        <div className="flex gap-2.5">
           <Button variant="secondary" className="flex-1" disabled={submitting} onClick={() => setConfirming(false)}>
             Periksa lagi
           </Button>
           <Button className="flex-1" loading={submitting} onClick={submit}>
-            {submitting ? "Mengirim…" : "Kirim suara"}
+            {submitting ? "Mengirim" : "Kirim suara"}
           </Button>
         </div>
       </dialog>

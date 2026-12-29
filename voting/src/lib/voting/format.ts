@@ -8,11 +8,15 @@ export function formatDateTime(iso: string) {
   return `${date}, ${time} WIB`;
 }
 
-/** "SENIN, 2 NOVEMBER 2026" */
+/** "Selasa, 29 Desember 2026" */
 export function formatToday() {
-  return new Date()
-    .toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TZ })
-    .toUpperCase();
+  return new Date().toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: TZ,
+  });
 }
 
 export function firstName(name: string) {
