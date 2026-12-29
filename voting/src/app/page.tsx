@@ -1,18 +1,35 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleCheck, Clock3, LockKeyhole, UserX } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { LoginView } from "@/components/login-view";
 import { Banner, Button, Card, CardTitle, ElectionBadge, PageIntro, Spinner, VoterBadge } from "@/components/ui";
 import { firstName, formatDateTime, formatToday } from "@/lib/voting/format";
 import { useVoter } from "@/lib/voting/use-voter";
 import type { Election, Participant } from "@/lib/voting/types";
 
 export default function BerandaPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <Spinner />
+        </AppShell>
+      }
+    >
+      <BerandaContent />
+    </Suspense>
+  );
+}
+
+function BerandaContent() {
   const router = useRouter();
-  const { data, error, reloading, reload, logout } = useVoter();
+  const { data, unauthenticated, authError, error, reloading, reload, logout } = useVoter({
+    redirectWhenSignedOut: false,
+  });
   const hasVoted = data?.election?.status === "OPEN" && data.participant?.status === "VOTED";
 
   // VOT-FR-04: yang sudah memilih langsung ke /selesai.
@@ -20,6 +37,9 @@ export default function BerandaPage() {
     if (hasVoted) router.replace("/selesai");
   }, [hasVoted, router]);
 
+  if (unauthenticated) {
+    return <LoginView fallbackError={authError} />;
+  }
   if (error) {
     return (
       <AppShell>

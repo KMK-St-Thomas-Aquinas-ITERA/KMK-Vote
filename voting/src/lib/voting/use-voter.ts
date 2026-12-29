@@ -7,21 +7,21 @@ import type { VoterContext } from "./types";
 
 type Result =
   | { data: VoterContext }
-  | { redirect: string }
+  | { unauthenticated: true; authError?: "invalid_email" }
   | { error: string };
 
 async function fetchVoter(): Promise<Result> {
   try {
     const context = await getVoterContext();
-    if (!context) return { redirect: "/masuk" };
+    if (!context) return { unauthenticated: true };
     return { data: context };
   } catch (e) {
     if (e instanceof VotingError) {
       if (e.code === "INVALID_EMAIL") {
-        return { redirect: "/masuk?error=invalid_email" };
+        return { unauthenticated: true, authError: "invalid_email" };
       }
       if (e.code === "AUTH") {
-        return { redirect: "/masuk" };
+        return { unauthenticated: true };
       }
       return { error: e.message };
     }
@@ -29,10 +29,17 @@ async function fetchVoter(): Promise<Result> {
   }
 }
 
-/** Memuat sesi, periode, dan partisipan dari Supabase; mengarahkan ke /masuk bila belum login. */
-export function useVoter() {
+/**
+ * Memuat sesi, periode, dan partisipan dari Supabase.
+ * Secara default mengarahkan ke `/` bila belum login; pada halaman `/` sendiri,
+ * set `redirectWhenSignedOut: false` agar halaman login langsung tampil di `/sora/`.
+ */
+export function useVoter(options?: { redirectWhenSignedOut?: boolean }) {
+  const redirectWhenSignedOut = options?.redirectWhenSignedOut ?? true;
   const router = useRouter();
   const [data, setData] = useState<VoterContext | null>(null);
+  const [unauthenticated, setUnauthenticated] = useState(false);
+  const [authError, setAuthError] = useState<"invalid_email" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloading, setReloading] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -42,17 +49,28 @@ export function useVoter() {
     fetchVoter().then((result) => {
       if (!active) return;
       setReloading(false);
-      if ("redirect" in result) router.replace(result.redirect);
-      else if ("error" in result) setError(result.error);
-      else {
+      if ("unauthenticated" in result) {
+        if (redirectWhenSignedOut) {
+          router.replace(result.authError === "invalid_email" ? "/?error=invalid_email" : "/");
+        } else {
+          setData(null);
+          setError(null);
+          setAuthError(result.authError ?? null);
+          setUnauthenticated(true);
+        }
+      } else if ("error" in result) {
+        setError(result.error);
+      } else {
         setError(null);
+        setAuthError(null);
+        setUnauthenticated(false);
         setData(result.data);
       }
     });
     return () => {
       active = false;
     };
-  }, [router, attempt]);
+  }, [router, attempt, redirectWhenSignedOut]);
 
   const reload = useCallback(() => {
     setReloading(true);
@@ -62,8 +80,8 @@ export function useVoter() {
   const logout = useCallback(async () => {
     await signOut();
     // Muat ulang penuh agar data pemilih tidak tersisa di halaman yang disimpan Next.
-    window.location.replace("/sora/masuk/");
+    window.location.replace("/sora/");
   }, []);
 
-  return { data, error, reloading, reload, logout };
+  return { data, unauthenticated, authError, error, reloading, reload, logout };
 }

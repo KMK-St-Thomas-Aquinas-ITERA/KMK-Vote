@@ -142,7 +142,7 @@ export default function SuratSuaraPage() {
           return;
         }
         if (e.code === "AUTH") {
-          router.replace("/masuk");
+          router.replace("/");
           return;
         }
         if (e.code === "NETWORK") {
@@ -172,7 +172,7 @@ export default function SuratSuaraPage() {
         router.replace("/");
       }
     } catch (e) {
-      if (e instanceof VotingError && e.code === "AUTH") router.replace("/masuk");
+      if (e instanceof VotingError && e.code === "AUTH") router.replace("/");
       else setCheckFailed(true);
     }
     setChecking(false);

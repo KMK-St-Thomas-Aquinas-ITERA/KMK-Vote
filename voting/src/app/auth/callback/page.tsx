@@ -32,7 +32,7 @@ function AuthCallbackContent() {
       const nextPath = sanitizeNextPath(searchParams.get("next"));
 
       if (oauthError) {
-        router.replace("/masuk?error=oauth_failed");
+        router.replace("/?error=oauth_failed");
         return;
       }
 
@@ -58,7 +58,7 @@ function AuthCallbackContent() {
 
         if (!user) {
           await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-          router.replace("/masuk?error=oauth_failed");
+          router.replace("/?error=oauth_failed");
           return;
         }
 
@@ -67,14 +67,14 @@ function AuthCallbackContent() {
           await supabase.auth.signOut().catch(() => {});
           const params = new URLSearchParams({ error: "invalid_email" });
           if (email) params.set("email", email);
-          router.replace(`/masuk?${params.toString()}`);
+          router.replace(`/?${params.toString()}`);
           return;
         }
 
         router.replace(nextPath);
       } catch {
         await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-        router.replace("/masuk?error=oauth_failed");
+        router.replace("/?error=oauth_failed");
       }
     }
 
