@@ -25,8 +25,6 @@ const nextConfig: NextConfig = {
         headers() {
           return [{ source: "/:path*", headers: securityHeaders }];
         },
-        cacheComponents: true,
-        partialPrefetching: true,
       }),
   experimental: {
     agentFeedback: true,
