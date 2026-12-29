@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { extractNim } from "@/lib/voting/identity";
 
+const BASE_PATH = "/sora";
+
 function sanitizeNextPath(rawNext: string | null): string {
   if (!rawNext || !rawNext.startsWith("/") || rawNext.startsWith("//") || rawNext.includes("\\")) {
     return "/";
   }
-  return rawNext;
+  return rawNext.startsWith(`${BASE_PATH}/`) || rawNext === BASE_PATH
+    ? rawNext.slice(BASE_PATH.length) || "/"
+    : rawNext;
 }
 
 function getRedirectBase(request: Request, origin: string): string {
@@ -23,7 +27,7 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const oauthError = searchParams.get("error");
   const nextPath = sanitizeNextPath(searchParams.get("next"));
-  const redirectBase = getRedirectBase(request, origin);
+  const redirectBase = `${getRedirectBase(request, origin)}${BASE_PATH}`;
 
   if (oauthError || !code) {
     return NextResponse.redirect(`${redirectBase}/masuk?error=oauth_failed`);

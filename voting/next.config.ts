@@ -8,7 +8,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  basePath: "/sora",
   poweredByHeader: false,
+  redirects() {
+    return [{ source: "/", destination: "/sora", basePath: false, permanent: false }];
+  },
   headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
