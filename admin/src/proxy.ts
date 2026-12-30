@@ -18,6 +18,13 @@ export async function proxy(request: NextRequest) {
     return supabaseResponse;
   }
 
+  // Jangan kirim HTTP 307 redirect ke HTML /login untuk request Next.js Server Action:
+  // fetchServerAction mengharapkan respons RSC, bukan HTML. Autentikasi action tetap
+  // dijaga ketat oleh assertActiveAdmin() di sisi server.
+  if (request.headers.has("next-action")) {
+    return supabaseResponse;
+  }
+
   if (pathname === routes.login) {
     if (user?.email) {
       const normalized = user.email.trim().toLowerCase();

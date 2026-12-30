@@ -250,9 +250,9 @@ export async function signInWithGoogle(): Promise<{ ok: true } | { ok: false; me
 
 export async function signOut(): Promise<void> {
   const supabase = createClient();
-  const { error } = await supabase.auth.signOut();
-  // Saat offline, signOut global gagal dan sesi tertinggal di perangkat; hapus sesi lokalnya.
-  if (error) await supabase.auth.signOut({ scope: "local" });
+  // Gunakan scope "local" agar keluar dari Voting tidak mencabut sesi Admin/Validator
+  // yang kebetulan memakai akun Google yang sama di tab/aplikasi lain.
+  await supabase.auth.signOut({ scope: "local" });
 }
 
 /**
@@ -268,7 +268,7 @@ export async function getVoterContext(): Promise<VoterContext | null> {
 
   const email = normalizeEmail(userData.user.email ?? "");
   if (!extractNim(email)) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     throw new VotingError("INVALID_EMAIL", INVALID_EMAIL_MESSAGE, email || undefined);
   }
 
@@ -287,7 +287,7 @@ export async function getVoterContext(): Promise<VoterContext | null> {
     const mapped = mapRpcError(dptError);
     if (mapped.code === "INVALID_EMAIL") {
       mapped.attemptedEmail = email || undefined;
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: "local" });
     }
     throw mapped;
   }

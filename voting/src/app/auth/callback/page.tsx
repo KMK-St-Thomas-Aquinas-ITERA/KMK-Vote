@@ -64,7 +64,7 @@ function AuthCallbackContent() {
 
         const email = user.email ?? "";
         if (!extractNim(email)) {
-          await supabase.auth.signOut().catch(() => { });
+          await supabase.auth.signOut({ scope: "local" }).catch(() => { });
           const params = new URLSearchParams({ reason: "invalid_email" });
           if (email) params.set("email", email);
           router.replace(`/akses-ditolak?${params.toString()}`);
