@@ -1,47 +1,49 @@
 @import "tailwindcss";
 
-/* Identitas visual resmi KMK St. Thomas Aquinas ITERA (kmk.ukm.itera.ac.id) */
+/* Sistem desain minimalis SORA KMK (gaya tenang & taktil, palet resmi KMK ITERA) */
 :root {
-  --canvas: #fff8eb;
+  --canvas: #fffdf8;
   --surface: #ffffff;
+  --surface-warm: #fff8eb;
   --header-bg: #fcedc6;
   --header-end: #fce6b4;
-  --sunken: #faf0d7;
-  --border: rgba(212, 175, 55, 0.32);
-  --border-strong: rgba(121, 89, 0, 0.28);
+  --sunken: #f5ebd5;
+  --border: #e7dcc4;
+  --border-strong: #261a00;
   --text: #261a00;
-  --text-secondary: #4e4230;
-  --text-muted: #6e5f4a;
+  --text-secondary: #5a4d38;
+  --text-muted: #8a7b63;
   --brand: #261a00;
-  --brand-hover: #3c2a05;
-  --brand-deep: #1b1200;
+  --brand-hover: #3a2906;
+  --brand-deep: #140e00;
   --brand-coral: #fc696d;
   --brand-coral-ink: #d6454a;
   --brand-coral-hover: #be363b;
+  --brand-coral-deep: #9c272c;
   --brand-maroon: #8b2e2f;
   --brand-gold: #ffdf9e;
   --gold-ink: #795900;
   --brand-soft: #fff3d6;
-  --draft-bg: #f2e8d2;
+  --draft-bg: #f5ebd5;
   --draft-text: #5c4c34;
-  --open-bg: #e5f1dc;
-  --open-text: #2f5e1e;
+  --open-bg: #e7f3de;
+  --open-text: #2c5b1b;
   --closed-bg: #f9e6c4;
   --closed-text: #85520c;
-  --locked-bg: #ece3d5;
+  --locked-bg: #efe6d6;
   --locked-text: #4b3822;
   --danger: #b83237;
-  --danger-bg: #fde8e8;
-  --success: #2f5e1e;
+  --danger-bg: #fdecec;
+  --success: #2c5b1b;
   --warning: #a66914;
-  --shadow-paper: 0 2px 6px rgba(38, 26, 0, 0.04), 0 12px 28px -16px rgba(121, 89, 0, 0.16);
-  --shadow-dialog: 0 18px 44px -12px rgba(38, 26, 0, 0.25);
+  --shadow-dialog: 0 20px 50px -16px rgba(38, 26, 0, 0.22);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
+  --color-surface-warm: var(--surface-warm);
   --color-header: var(--header-bg);
   --color-header-end: var(--header-end);
   --color-sunken: var(--sunken);
@@ -56,6 +58,7 @@
   --color-coral: var(--brand-coral);
   --color-coral-ink: var(--brand-coral-ink);
   --color-coral-hover: var(--brand-coral-hover);
+  --color-coral-deep: var(--brand-coral-deep);
   --color-maroon: var(--brand-maroon);
   --color-gold: var(--brand-gold);
   --color-gold-ink: var(--gold-ink);
@@ -73,14 +76,14 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --radius-card: 16px;
-  --radius-control: 10px;
-  --radius-tag: 6px;
-  --font-sans: var(--font-lato);
-  --font-serif: var(--font-playfair);
+  --radius-control: 14px;
+  --radius-tag: 8px;
+  --font-sans: var(--font-jakarta);
+  --font-mono: var(--font-mono-code);
 }
 
 body {
-  background: linear-gradient(180deg, #fff8eb 0%, #fff8eb 65%, rgba(252, 237, 198, 0.48) 100%);
+  background: var(--canvas);
   min-height: 100dvh;
   color: var(--text);
   text-rendering: optimizeLegibility;
@@ -89,7 +92,7 @@ body {
 @keyframes sora-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -98,17 +101,29 @@ body {
 }
 
 .sora-enter {
-  animation: sora-enter 320ms var(--ease-out) both;
+  animation: sora-enter 260ms var(--ease-out) both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sora-enter {
-    animation: none;
+@keyframes sora-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-.paper-card {
-  box-shadow: var(--shadow-paper);
+.sora-pop-up {
+  animation: sora-pop-up 200ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sora-enter,
+  .sora-pop-up {
+    animation: none;
+  }
 }
 
 .dialog-card {

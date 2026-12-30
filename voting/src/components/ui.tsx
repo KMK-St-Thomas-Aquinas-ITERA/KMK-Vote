@@ -3,24 +3,34 @@ import { AlertTriangle, CircleAlert, CircleCheck, Info, LoaderCircle } from "luc
 import type { ElectionStatus, VoterStatus } from "@/lib/voting/types";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "coral" | "secondary" | "ghost";
   loading?: boolean;
 };
 
 const buttonStyles = {
   primary:
-    "bg-coral-ink text-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-coral-hover",
+    "border-2 border-ink border-b-[4px] border-b-brand-deep bg-ink text-canvas hover:bg-brand-hover active:translate-y-[1px] active:border-b-[3px]",
+  coral:
+    "border-2 border-coral-ink border-b-[4px] border-b-coral-deep bg-coral-ink text-white hover:bg-coral-hover active:translate-y-[1px] active:border-b-[3px]",
   secondary:
-    "border border-line-strong bg-surface text-ink hover:bg-sunken",
-  ghost: "text-ink-2 hover:bg-sunken hover:text-ink",
+    "border-2 border-ink border-b-[4px] border-b-ink bg-surface text-ink hover:bg-surface-warm active:translate-y-[1px] active:border-b-[3px]",
+  ghost:
+    "border border-transparent bg-transparent text-ink-2 hover:bg-surface-warm hover:text-ink",
 };
 
-export function Button({ variant = "primary", loading, className = "", children, disabled, ...props }: ButtonProps) {
+export function Button({
+  variant = "primary",
+  loading,
+  className = "",
+  children,
+  disabled,
+  ...props
+}: ButtonProps) {
   return (
     <button
       {...props}
       disabled={disabled || loading}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 text-sm font-bold transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-ink disabled:cursor-not-allowed disabled:opacity-60 ${buttonStyles[variant]} ${className}`}
+      className={`inline-flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-control px-5 text-sm font-semibold tracking-wide transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:active:translate-y-0 ${buttonStyles[variant]} ${className}`}
     >
       {loading && <LoaderCircle className="size-4 animate-spin" strokeWidth={1.75} aria-hidden />}
       {children}
@@ -31,28 +41,67 @@ export function Button({ variant = "primary", loading, className = "", children,
 export function Card({
   children,
   className = "",
+  framed = false,
   accent = false,
   as: Tag = "section",
 }: {
   children: ReactNode;
   className?: string;
+  framed?: boolean;
+  /** Kompatibilitas dengan caller lama — memetakan ke bingkai tegas bila aktif */
   accent?: boolean;
   as?: "section" | "div";
 }) {
+  const borderStyle =
+    framed || accent
+      ? "border-2 border-ink bg-surface"
+      : "border-[1.5px] border-line bg-surface";
+
   return (
-    <Tag
-      className={`paper-card rounded-card border border-line bg-surface p-6 ${accent ? "border-t-[3px] border-t-coral" : ""} ${className}`}
-    >
+    <Tag className={`rounded-card p-6 ${borderStyle} ${className}`}>
       {children}
     </Tag>
   );
 }
 
+export type MascotKind = "welcome" | "success" | "denied" | "waiting" | "about";
+
+const MASCOT_META: Record<MascotKind, { src: string; alt: string }> = {
+  welcome: { src: "/sora/mascot-welcome.svg", alt: "Maskot merpati Sora membawa surat suara" },
+  success: { src: "/sora/mascot-success.svg", alt: "Maskot merpati Sora merayakan suara masuk" },
+  denied: { src: "/sora/mascot-denied.svg", alt: "Maskot merpati Sora memeriksa data pemilih" },
+  waiting: { src: "/sora/mascot-waiting.svg", alt: "Maskot merpati Sora menunggu di jam pasir" },
+  about: { src: "/sora/mascot-about.svg", alt: "Maskot merpati Sora memasukkan surat suara ke kotak suara" },
+};
+
+export function Mascot({
+  kind,
+  size = 148,
+  className = "",
+}: {
+  kind: MascotKind;
+  size?: number;
+  className?: string;
+}) {
+  const { src, alt } = MASCOT_META[kind];
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- ilustrasi maskot lokal di /sora/
+    <img
+      src={src}
+      alt={alt}
+      width={size}
+      height={size}
+      style={{ width: size, height: size }}
+      className={`mx-auto shrink-0 object-contain select-none ${className}`}
+    />
+  );
+}
+
 const bannerStyles = {
-  info: ["bg-sunken/80 text-ink border-line", Info, "text-ink-2"],
-  warning: ["bg-closed-bg text-ink border-closed-text/15", AlertTriangle, "text-closed-text"],
-  error: ["bg-danger-bg text-ink border-danger/20", CircleAlert, "text-danger"],
-  success: ["bg-open-bg text-ink border-open-text/15", CircleCheck, "text-open-text"],
+  info: ["bg-surface-warm text-ink border-line", Info, "text-gold-ink"],
+  warning: ["bg-closed-bg text-ink border-closed-text/20", AlertTriangle, "text-closed-text"],
+  error: ["bg-danger-bg text-ink border-danger/25", CircleAlert, "text-danger"],
+  success: ["bg-open-bg text-ink border-open-text/20", CircleCheck, "text-open-text"],
 } as const;
 
 export function Banner({ tone = "info", children }: { tone?: keyof typeof bannerStyles; children: ReactNode }) {
@@ -60,7 +109,7 @@ export function Banner({ tone = "info", children }: { tone?: keyof typeof banner
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`flex items-start gap-3 rounded-control border px-4 py-3 text-sm leading-relaxed ${box}`}
+      className={`flex items-start gap-3 rounded-control border-[1.5px] px-4 py-3 text-sm leading-relaxed ${box}`}
     >
       <Icon className={`mt-0.5 size-4 shrink-0 ${iconColor}`} strokeWidth={1.75} aria-hidden />
       <div className="min-w-0">{children}</div>
@@ -71,7 +120,7 @@ export function Banner({ tone = "info", children }: { tone?: keyof typeof banner
 function StatusSeal({ label, className }: { label: string; className: string }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-tag px-2.5 py-1 text-xs font-bold ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${className}`}
     >
       <span className="size-1.5 rounded-full bg-current" aria-hidden />
       {label}
@@ -81,9 +130,9 @@ function StatusSeal({ label, className }: { label: string; className: string }) 
 
 const electionStatusMap: Record<ElectionStatus, [string, string]> = {
   DRAFT: ["Persiapan", "bg-draft-bg text-draft-text"],
-  OPEN: ["Sedang berlangsung", "bg-open-bg text-open-text"],
+  OPEN: ["Berlangsung", "bg-open-bg text-open-text"],
   CLOSED: ["Selesai", "bg-closed-bg text-closed-text"],
-  LOCKED: ["Diarsipkan", "bg-locked-bg text-locked-text"],
+  LOCKED: ["Arsip", "bg-locked-bg text-locked-text"],
 };
 
 export function ElectionBadge({ status }: { status: ElectionStatus }) {
@@ -101,15 +150,32 @@ export function VoterBadge({ status }: { status: VoterStatus }) {
   return <StatusSeal label={label} className={cls} />;
 }
 
-export function PageIntro({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
+export function PageIntro({
+  eyebrow,
+  title,
+  centered = false,
+  children,
+}: {
+  eyebrow?: string;
+  title: string;
+  centered?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <p className="text-xs font-bold text-maroon tabular-nums wrap-anywhere">{eyebrow}</p>
-      <h1 className="font-serif text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[32px] wrap-anywhere">
+    <div className={`flex flex-col gap-2 ${centered ? "items-center text-center" : ""}`}>
+      {eyebrow && (
+        <p className="font-mono text-xs font-medium text-ink-3 tabular-nums wrap-anywhere">
+          {eyebrow}
+        </p>
+      )}
+      <h1 className="text-balance text-[26px] font-semibold leading-snug tracking-[-0.02em] text-ink sm:text-[30px] wrap-anywhere">
         {title}
       </h1>
-      <div className="mt-0.5 h-1 w-14 rounded-full bg-coral" aria-hidden />
-      {children && <p className="mt-1 text-sm leading-relaxed text-ink-2 wrap-anywhere">{children}</p>}
+      {children && (
+        <p className={`text-sm leading-relaxed text-ink-2 wrap-anywhere ${centered ? "max-w-md" : ""}`}>
+          {children}
+        </p>
+      )}
     </div>
   );
 }
@@ -117,7 +183,7 @@ export function PageIntro({ eyebrow, title, children }: { eyebrow: string; title
 export function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h2 className="min-w-0 font-serif text-lg font-bold leading-snug text-ink wrap-anywhere">{children}</h2>
+      <h2 className="min-w-0 text-base font-semibold leading-snug text-ink wrap-anywhere">{children}</h2>
       {aside}
     </div>
   );
@@ -125,9 +191,14 @@ export function CardTitle({ children, aside }: { children: ReactNode; aside?: Re
 
 export function Spinner({ label = "Memuat" }: { label?: string }) {
   return (
-    <div className="flex flex-1 items-center justify-center gap-2.5 py-24 text-sm text-ink-2" role="status">
-      <LoaderCircle className="size-4 animate-spin text-coral-ink" strokeWidth={1.75} aria-hidden />
-      <span>{label}</span>
+    <div
+      className="sora-enter flex flex-1 flex-col items-center justify-center gap-4 py-16 text-center"
+      role="status"
+    >
+      <Mascot kind="waiting" size={120} />
+      <span className="font-mono text-xs font-medium tracking-[0.14em] text-ink-3 uppercase">
+        {label}
+      </span>
     </div>
   );
 }

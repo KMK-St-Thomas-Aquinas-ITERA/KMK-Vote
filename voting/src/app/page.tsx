@@ -3,11 +3,11 @@
 import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, CircleCheck, Clock3, LockKeyhole } from "lucide-react";
+import { ArrowRight, ArrowUpRight, LogOut } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { LoginView } from "@/components/login-view";
-import { Banner, Button, Card, CardTitle, ElectionBadge, PageIntro, Spinner, VoterBadge } from "@/components/ui";
-import { formatDateTime, formatToday } from "@/lib/voting/format";
+import { Banner, Button, Card, Mascot, PageIntro, Spinner, VoterBadge } from "@/components/ui";
+import { formatDateTime } from "@/lib/voting/format";
 import { useVoter } from "@/lib/voting/use-voter";
 import type { Election, Participant } from "@/lib/voting/types";
 
@@ -15,7 +15,7 @@ export default function BerandaPage() {
   return (
     <Suspense
       fallback={
-        <AppShell>
+        <AppShell narrow>
           <Spinner />
         </AppShell>
       }
@@ -50,7 +50,7 @@ function BerandaContent() {
   }
   if (error) {
     return (
-      <AppShell>
+      <AppShell narrow>
         <Banner tone="error">{error}</Banner>
         <Button variant="secondary" onClick={reload} loading={reloading}>
           Coba lagi
@@ -60,93 +60,109 @@ function BerandaContent() {
   }
   if (!data || hasVoted || readyToVote || notInDpt) {
     return (
-      <AppShell>
+      <AppShell narrow>
         <Spinner label={readyToVote ? "Membuka surat suara" : "Memuat"} />
       </AppShell>
     );
   }
 
-  const { session, election, participant, inDpt } = data;
-  const pageTitle =
-    !election || election.status !== "OPEN"
-      ? election?.name || "Pemilihan KMK ITERA"
-      : election.name;
+  const { session, election, participant } = data;
+
+  if (!election || election.status !== "OPEN") {
+    return (
+      <AppShell narrow status={election?.status} onSignOut={logout}>
+        <ElectionClosedView
+          election={election}
+          participant={participant}
+          email={session.email}
+          onSignOut={logout}
+        />
+      </AppShell>
+    );
+  }
 
   return (
-    <AppShell status={election?.status} onSignOut={logout}>
-      <PageIntro eyebrow={formatToday()} title={pageTitle}>
-        {subtitle(election, participant, inDpt, session.email)}
+    <AppShell narrow status={election.status} onSignOut={logout}>
+      <PageIntro centered eyebrow={election.name} title="Kamu siap memilih">
+        Data pemilihmu terverifikasi. Lanjutkan ke surat suara untuk memilih kandidat.
       </PageIntro>
 
-      {!election || election.status !== "OPEN" ? (
-        <ElectionClosedCard election={election} participant={participant} onSignOut={logout} />
-      ) : participant ? (
-        <>
-          <VoterCard participant={participant} />
-          <NextStep />
-        </>
-      ) : null}
+      {participant && <VoterCard participant={participant} />}
+
+      <Link
+        href="/surat-suara"
+        className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control border-2 border-ink border-b-[4px] border-b-brand-deep bg-ink px-5 text-sm font-semibold text-canvas transition-[background-color,transform] duration-150 hover:bg-brand-hover active:translate-y-[1px] active:border-b-[3px]"
+      >
+        <span>Mulai memilih</span>
+        <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+      </Link>
     </AppShell>
   );
 }
 
-function subtitle(election: Election | null, participant: Participant | null, inDpt: boolean, email: string) {
-  if (!election || election.status !== "OPEN") return `Akun aktif: ${email}`;
-  if (!inDpt || !participant) return "NIM kamu belum ditemukan pada daftar pemilih periode ini";
-  return "Namamu sudah terdaftar — silakan lanjut ke halaman surat suara";
-}
-
-function ElectionClosedCard({
+function ElectionClosedView({
   election,
   participant,
+  email,
   onSignOut,
 }: {
   election: Election | null;
   participant: Participant | null;
+  email: string;
   onSignOut: () => void;
 }) {
   const notOpened = !election || election.status === "DRAFT";
-  const Icon = notOpened ? Clock3 : LockKeyhole;
   const votedInClosedPeriod = !notOpened && participant?.status === "VOTED";
 
   return (
-    <Card accent className="flex flex-col gap-5">
-      <div className="flex items-start gap-3.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-header text-gold-ink" aria-hidden>
-          <Icon className="size-[18px]" strokeWidth={1.75} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <CardTitle aside={<ElectionBadge status={election?.status ?? "DRAFT"} />}>
-            {notOpened ? "Pemungutan suara belum dibuka" : "Pemungutan suara sudah selesai"}
-          </CardTitle>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
-            {notOpened
-              ? "Saat ini belum ada pemilihan yang sedang dibuka. Pantau pengumuman resmi dari panitia KMK ITERA, lalu kembali ke halaman ini saat jadwal voting dimulai."
-              : `Pemungutan suara ${election.name} telah berakhir.${votedInClosedPeriod ? " Terima kasih, suaramu sudah masuk." : ""} Hasil pemilihan akan diumumkan oleh panitia KMK ITERA.`}
-          </p>
-        </div>
+    <>
+      <div className="flex flex-col items-center gap-4 pt-2 text-center">
+        <Mascot kind={votedInClosedPeriod ? "success" : "waiting"} size={156} />
+        <PageIntro
+          centered
+          eyebrow={election?.name || "PEMIRA KMK ITERA"}
+          title={notOpened ? "Pemungutan suara belum dibuka" : "Pemungutan suara sudah selesai"}
+        >
+          {notOpened
+            ? "Saat ini belum ada pemilihan yang sedang dibuka. Pantau pengumuman resmi panitia KMK ITERA, lalu kembali saat jadwal voting dimulai."
+            : `Pemungutan suara ${election.name} telah berakhir.${votedInClosedPeriod ? " Terima kasih, suaramu sudah masuk." : ""} Hasil akan diumumkan oleh panitia KMK ITERA.`}
+        </PageIntro>
       </div>
 
-      {votedInClosedPeriod && participant?.votedAt && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-canvas/80 px-4 py-3">
-          <p className="text-xs text-ink-2 tabular-nums">Suara tercatat {formatDateTime(participant.votedAt)}</p>
-          <VoterBadge status="VOTED" />
-        </div>
-      )}
+      <Card className="p-0">
+        <dl className="divide-y divide-line px-5">
+          <div className="py-3.5">
+            <dt className="font-mono text-[11px] text-ink-3">Akun aktif</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-ink wrap-anywhere">{email}</dd>
+          </div>
+          {votedInClosedPeriod && participant?.votedAt && (
+            <div className="flex items-center justify-between gap-3 py-3.5">
+              <div>
+                <dt className="font-mono text-[11px] text-ink-3">Suara tercatat</dt>
+                <dd className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">
+                  {formatDateTime(participant.votedAt)}
+                </dd>
+              </div>
+              <VoterBadge status="VOTED" />
+            </div>
+          )}
+        </dl>
+      </Card>
 
-      <div className="flex flex-col gap-2.5 border-t border-line pt-4 sm:flex-row sm:justify-between">
+      <div className="flex flex-col gap-2.5">
         <a
           href="https://kmk.ukm.itera.ac.id/"
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface px-4 text-sm font-bold text-ink transition-colors hover:bg-sunken"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control border-2 border-ink border-b-[4px] border-b-brand-deep bg-ink px-5 text-sm font-semibold text-canvas transition-[background-color,transform] duration-150 hover:bg-brand-hover active:translate-y-[1px] active:border-b-[3px]"
         >
-          <span>Kembali ke web KMK</span>
+          <span>Kembali ke website KMK</span>
           <ArrowUpRight className="size-4" strokeWidth={1.75} aria-hidden />
         </a>
-        <Button variant="secondary" onClick={onSignOut}>
+        <Button variant="secondary" onClick={onSignOut} className="w-full">
+          <LogOut className="size-4" strokeWidth={1.75} aria-hidden />
           Keluar dari akun
         </Button>
       </div>
-    </Card>
+    </>
   );
 }
 
@@ -156,62 +172,26 @@ function VoterCard({ participant }: { participant: Participant }) {
     .join(" · ");
 
   return (
-    <Card accent className="flex flex-col gap-2">
-      <CardTitle aside={<VoterBadge status={participant.status} />}>Data pemilihmu</CardTitle>
-      <dl className="mt-1 divide-y divide-line">
-        <Row label="Nama lengkap" value={participant.fullName} />
-        <Row label="NIM" value={participant.nim} mono />
-        {prodiLine && <Row label="Program studi" value={prodiLine} />}
-        <Row label="Email ITERA" value={participant.email} />
-      </dl>
-    </Card>
-  );
-}
-
-function Row({
-  label,
-  value,
-  aside,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  aside?: React.ReactNode;
-  mono?: boolean;
-}) {
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3">
-      <dt className="row-start-1 text-xs text-ink-3">{label}</dt>
-      <dd className={`row-start-2 mt-0.5 text-sm font-bold text-ink wrap-anywhere ${mono ? "tabular-nums" : ""}`}>
-        {value}
-      </dd>
-      {aside && <dd className="col-start-2 row-span-2 row-start-1">{aside}</dd>}
-    </div>
-  );
-}
-
-function NextStep() {
-  return (
-    <Card className="flex flex-col gap-5">
-      <div className="flex items-start gap-3.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-open-bg text-open-text" aria-hidden>
-          <CircleCheck className="size-[18px]" strokeWidth={1.75} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <CardTitle>Kamu sudah bisa memilih</CardTitle>
-          <p className="mt-1 text-sm leading-relaxed text-ink-2">
-            Klik tombol di bawah untuk melihat kandidat dan memilih. Ingat, suara hanya bisa dikirim satu kali.
-          </p>
+    <Card className="p-0">
+      <dl className="divide-y divide-line px-5">
+        <div className="flex items-center justify-between gap-3 py-3.5">
+          <div>
+            <dt className="font-mono text-[11px] text-ink-3">Nama lengkap</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-ink wrap-anywhere">{participant.fullName}</dd>
+          </div>
+          <VoterBadge status={participant.status} />
         </div>
-      </div>
-
-      <Link
-        href="/surat-suara"
-        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-coral-ink px-5 text-sm font-bold text-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-coral-hover active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-ink"
-      >
-        <span>Mulai memilih</span>
-        <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-      </Link>
+        <div className="py-3.5">
+          <dt className="font-mono text-[11px] text-ink-3">NIM</dt>
+          <dd className="mt-0.5 font-mono text-sm font-semibold text-ink tabular-nums">{participant.nim}</dd>
+        </div>
+        {prodiLine && (
+          <div className="py-3.5">
+            <dt className="font-mono text-[11px] text-ink-3">Program studi</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-ink wrap-anywhere">{prodiLine}</dd>
+          </div>
+        )}
+      </dl>
     </Card>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import type { Candidate } from "@/lib/voting/types";
 
 function initials(name: string) {
@@ -16,82 +16,89 @@ function initials(name: string) {
 
 export function CandidateCard({
   candidate,
-  name,
   selected,
-  onSelect,
+  onToggle,
 }: {
   candidate: Candidate;
-  /** nama grup radio (id jabatan) */
-  name: string;
   selected: boolean;
-  onSelect: () => void;
+  onToggle: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [photoFailed, setPhotoFailed] = useState(false);
-  const inputId = `${name}-${candidate.id}`;
   const hasDetails = Boolean(candidate.vision || candidate.missions.length > 0 || candidate.workProgram);
 
   return (
     <div
-      className={`rounded-control border p-4 transition-[background-color,border-color,box-shadow] duration-150 ${
+      className={`flex flex-col overflow-hidden rounded-card transition-[background-color,border-color] duration-150 ${
         selected
-          ? "border-coral-ink bg-brand-soft shadow-xs"
-          : "border-line bg-surface hover:border-line-strong hover:bg-canvas/70"
+          ? "border-2 border-ink bg-brand-soft"
+          : "border-[1.5px] border-line bg-surface hover:border-ink/40 hover:bg-surface-warm/60"
       }`}
     >
-      <label htmlFor={inputId} className="flex cursor-pointer items-center gap-4">
-        {candidate.photoUrl && !photoFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element -- URL publik dari Supabase Storage candidate-photos
-          <img
-            src={candidate.photoUrl}
-            alt=""
-            onError={() => setPhotoFailed(true)}
-            className="h-[72px] w-16 shrink-0 rounded-tag object-cover"
-          />
-        ) : (
-          <span
-            className="grid h-[72px] w-16 shrink-0 place-items-center rounded-tag bg-header font-serif text-lg font-bold text-gold-ink"
-            aria-hidden
-          >
-            {initials(candidate.name)}
-          </span>
-        )}
-        <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
-          {candidate.number !== null && (
-            <span className="inline-flex w-fit items-center rounded-tag bg-header px-2 py-0.5 text-[11px] font-bold text-gold-ink tabular-nums">
-              Nomor {String(candidate.number).padStart(2, "0")}
+      <button
+        type="button"
+        role="radio"
+        aria-checked={selected}
+        onClick={onToggle}
+        className="flex w-full cursor-pointer flex-col text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coral-ink"
+      >
+        {/* Area foto / avatar atas dengan nomor urut & indikator pilih */}
+        <div
+          className={`relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden ${
+            selected ? "bg-header/75" : "bg-surface-warm"
+          }`}
+        >
+          {candidate.photoUrl && !photoFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element -- URL publik dari Supabase Storage candidate-photos
+            <img
+              src={candidate.photoUrl}
+              alt=""
+              onError={() => setPhotoFailed(true)}
+              className="size-full object-cover object-top"
+            />
+          ) : (
+            <span
+              className={`grid size-20 place-items-center rounded-full font-mono text-xl font-semibold ${
+                selected ? "bg-ink text-canvas" : "border border-line bg-surface text-gold-ink"
+              }`}
+              aria-hidden
+            >
+              {initials(candidate.name)}
             </span>
           )}
-          <span className="font-serif text-base font-bold leading-snug text-ink">{candidate.name}</span>
+
+          {candidate.number !== null && (
+            <span className="absolute top-3 left-3 rounded-tag border border-line bg-surface/95 px-2.5 py-0.5 font-mono text-xs font-semibold text-ink tabular-nums">
+              {String(candidate.number).padStart(2, "0")}
+            </span>
+          )}
+
+          <span
+            className={`absolute top-3 right-3 grid size-6 place-items-center rounded-full border-2 transition-colors ${
+              selected ? "border-ink bg-ink text-canvas" : "border-line bg-surface/95 text-transparent"
+            }`}
+            aria-hidden
+          >
+            <Check className="size-3.5" strokeWidth={2.5} />
+          </span>
+        </div>
+
+        {/* Nama & prodi kandidat */}
+        <div className="flex flex-col gap-1 p-4 wrap-anywhere">
+          <span className="text-base font-semibold leading-snug text-ink">{candidate.name}</span>
           {candidate.profile && <span className="text-xs leading-relaxed text-ink-2">{candidate.profile}</span>}
-        </span>
-        <input
-          id={inputId}
-          type="radio"
-          name={name}
-          checked={selected}
-          onChange={onSelect}
-          className="peer sr-only"
-        />
-        <span
-          className={`grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-coral-ink ${
-            selected ? "border-coral-ink bg-coral-ink" : "border-line-strong bg-surface"
-          }`}
-          aria-hidden
-        >
-          {selected && <span className="size-2 rounded-full bg-surface" />}
-        </span>
-      </label>
+        </div>
+      </button>
 
       {hasDetails && (
-        <div className="mt-3 border-t border-line pt-2.5 pl-20">
+        <div className="border-t border-line/80 px-4 py-2.5">
           <button
             type="button"
             onClick={() => setOpen(!open)}
             aria-expanded={open}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-coral-ink hover:text-coral-hover"
+            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-ink-2 transition-colors hover:text-ink"
           >
-            <span>{open ? "Tutup visi & misi" : "Baca visi & misi"}</span>
+            <span>{open ? "Tutup visi & misi" : "Lihat visi & misi"}</span>
             <ChevronDown
               className={`size-3.5 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
               strokeWidth={1.75}
@@ -99,16 +106,16 @@ export function CandidateCard({
             />
           </button>
           {open && (
-            <div className="mt-3 flex flex-col gap-2.5 text-xs leading-relaxed text-ink wrap-anywhere">
+            <div className="mt-3 flex flex-col gap-2.5 pb-1 text-xs leading-relaxed text-ink wrap-anywhere">
               {candidate.vision && (
                 <p>
-                  <span className="font-bold text-ink">Visi: </span>
+                  <span className="font-semibold text-ink">Visi: </span>
                   <span className="text-ink-2">{candidate.vision}</span>
                 </p>
               )}
               {candidate.missions.length > 0 && (
                 <div>
-                  <p className="font-bold text-ink">Misi</p>
+                  <p className="font-semibold text-ink">Misi</p>
                   <ul className="mt-1 list-disc space-y-1 pl-4 text-ink-2">
                     {candidate.missions.map((m, idx) => (
                       <li key={`${candidate.id}-m-${idx}`}>{m}</li>
@@ -118,7 +125,7 @@ export function CandidateCard({
               )}
               {candidate.workProgram && (
                 <p>
-                  <span className="font-bold text-ink">Program kerja: </span>
+                  <span className="font-semibold text-ink">Program kerja: </span>
                   <span className="text-ink-2">{candidate.workProgram}</span>
                 </p>
               )}

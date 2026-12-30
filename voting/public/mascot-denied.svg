@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" fill="none" role="img" aria-label="Maskot merpati Sora memeriksa data pemilih">
+  <!-- Tanda tanya kecil coral khas gaya Opelia -->
+  <path d="M48 64 C48 56, 62 56, 62 64 C62 69, 55 70, 55 76" stroke="#FC696D" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="55" cy="85" r="2.8" fill="#FC696D"/>
+
+  <path d="M188 46 C188 39, 200 39, 200 46 C200 50, 194 51, 194 56" stroke="#261A00" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="194" cy="64" r="2.5" fill="#261A00"/>
+
+  <!-- Bayangan lantai halus -->
+  <ellipse cx="116" cy="178" rx="58" ry="8" fill="#F3E7CC"/>
+
+  <!-- Merpati SORA kepala sedikit miring penasaran -->
+  <g transform="rotate(-5 110 110)">
+    <!-- Sayap kiri -->
+    <path d="M62 114 C40 104, 38 128, 56 142 C64 148, 72 146, 76 140 Z" fill="#261A00"/>
+    <!-- Jambul -->
+    <path d="M102 44 C100 30, 113 28, 114 40 C121 31, 130 37, 124 47" fill="#261A00" stroke="#261A00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Tubuh membulat -->
+    <path d="M66 106 C66 66, 84 44, 112 44 C140 44, 158 66, 158 106 C158 148, 142 172, 112 172 C82 172, 66 148, 66 106 Z" fill="#261A00"/>
+    <!-- Mata bulat penasaran (satu sedikit lebih besar seperti ekspresi bingung ramah) -->
+    <circle cx="92" cy="88" r="13" fill="#FFFDF8"/>
+    <circle cx="132" cy="86" r="15" fill="#FFFDF8"/>
+    <circle cx="95" cy="89" r="5" fill="#261A00"/>
+    <circle cx="135" cy="88" r="5.5" fill="#261A00"/>
+    <!-- Paruh mungil -->
+    <path d="M106 102 L113 111 L120 102 Z" fill="#FFDF9E"/>
+  </g>
+
+  <!-- Kaca pembesar krem-emas bergaris tebal di kanan bawah -->
+  <g transform="translate(162 128) rotate(-18)">
+    <line x1="18" y1="22" x2="36" y2="44" stroke="#261A00" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="0" cy="0" r="28" fill="#FCEDC6" stroke="#261A00" stroke-width="6"/>
+    <!-- Garis amplop kecil di dalam lensa -->
+    <rect x="-14" y="-9" width="28" height="18" rx="4" fill="#FFFDF8" stroke="#261A00" stroke-width="3.2"/>
+    <path d="M-12 -7 L0 2 L12 -7" stroke="#261A00" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="0" cy="1" r="3.5" fill="#FC696D"/>
+  </g>
+</svg>

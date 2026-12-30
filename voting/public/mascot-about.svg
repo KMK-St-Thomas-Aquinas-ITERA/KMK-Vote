@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 210" fill="none" role="img" aria-label="Ilustrasi maskot Sora memasukkan surat suara ke kotak suara">
+  <!-- Kilau + & bintang kecil gaya Opelia -->
+  <path d="M46 48v14M39 55h14" stroke="#FC696D" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M270 38v14M263 45h14" stroke="#261A00" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M278 118v10M273 123h10" stroke="#FC696D" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="56" cy="134" r="4.5" fill="#FFDF9E" stroke="#261A00" stroke-width="3"/>
+  <rect x="234" y="24" width="10" height="10" rx="2.5" transform="rotate(20 234 24)" fill="#FFDF9E" stroke="#261A00" stroke-width="2.8"/>
+
+  <!-- Bayangan dasar halus -->
+  <ellipse cx="164" cy="186" rx="108" ry="10" fill="#EFE2C4"/>
+
+  <!-- Kotak suara resmi di kanan -->
+  <g transform="translate(152 78)">
+    <!-- Badan kotak suara -->
+    <rect x="8" y="26" width="96" height="78" rx="12" fill="#FFFDF8" stroke="#261A00" stroke-width="5.5" stroke-linejoin="round"/>
+    <!-- Tutup atas kotak suara krem-emas -->
+    <rect x="0" y="14" width="112" height="22" rx="8" fill="#FFDF9E" stroke="#261A00" stroke-width="5.5" stroke-linejoin="round"/>
+    <!-- Celah masuk surat suara -->
+    <rect x="28" y="21" width="56" height="7" rx="3.5" fill="#261A00"/>
+    <!-- Emblem segel coral + centang di depan kotak suara -->
+    <circle cx="56" cy="68" r="18" fill="#FCEDC6" stroke="#261A00" stroke-width="4.5"/>
+    <circle cx="56" cy="68" r="11" fill="#FC696D"/>
+    <path d="M51.5 68 L54.6 71.2 L61 64.5" stroke="#FFFDF8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Amplop surat suara melayang masuk ke celah kotak -->
+  <g transform="translate(208 66) rotate(-14)">
+    <rect x="-26" y="-17" width="52" height="34" rx="7" fill="#FFF8EB" stroke="#261A00" stroke-width="4.8" stroke-linejoin="round"/>
+    <path d="M-23 -14 L0 4 L23 -14" stroke="#261A00" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="0" cy="3" r="6" fill="#FC696D"/>
+  </g>
+
+  <!-- Garis gerak kecil dari merpati ke amplop -->
+  <path d="M148 76 C158 70, 168 68, 177 69" stroke="#261A00" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="4 7"/>
+
+  <!-- Merpati SORA ramah di kiri menunjuk / mengantar surat suara -->
+  <g transform="translate(52 44)">
+    <!-- Sayap belakang kiri -->
+    <path d="M32 76 C12 64, 8 88, 26 102 C33 107, 40 105, 44 100 Z" fill="#261A00"/>
+    <!-- Jambul lembut -->
+    <path d="M58 26 C55 14, 67 13, 69 24 C75 16, 83 21, 78 30" fill="#261A00" stroke="#261A00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Tubuh membulat ramah -->
+    <path d="M28 76 C28 42, 43 24, 67 24 C91 24, 106 42, 106 76 C106 114, 92 136, 67 136 C42 136, 28 114, 28 76 Z" fill="#261A00"/>
+    <!-- Sayap kanan terangkat ke arah kotak suara -->
+    <path d="M98 78 C116 66, 124 78, 114 94 C108 102, 99 102, 94 96 Z" fill="#261A00"/>
+    <!-- Mata bulat ramah melihat ke arah kotak suara -->
+    <circle cx="53" cy="62" r="11.5" fill="#FFFDF8"/>
+    <circle cx="84" cy="62" r="11.5" fill="#FFFDF8"/>
+    <circle cx="56" cy="62" r="4.8" fill="#261A00"/>
+    <circle cx="87" cy="62" r="4.8" fill="#261A00"/>
+    <circle cx="57.5" cy="60" r="1.8" fill="#FFFDF8"/>
+    <circle cx="88.5" cy="60" r="1.8" fill="#FFFDF8"/>
+    <!-- Paruh mungil emas -->
+    <path d="M64 74 L70 83 L76 74 Z" fill="#FFDF9E"/>
+    <!-- Pipi coral halus -->
+    <circle cx="43" cy="76" r="4" fill="#FC696D"/>
+    <circle cx="94" cy="76" r="4" fill="#FC696D"/>
+  </g>
+</svg>

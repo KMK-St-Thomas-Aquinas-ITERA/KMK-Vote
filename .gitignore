@@ -32,8 +32,11 @@ pnpm-debug.log*
 # Supabase CLI local temp state
 supabase/.temp/
 
-# Voter data spreadsheets (never commit personal student data)
+# Voter data spreadsheets & exports (never commit personal student data)
 *.xlsx
 *.xls
 Data Mhs Katolik*
+DPT_*.csv
+deploy-sora-voting.zip
+drive-download-*
 

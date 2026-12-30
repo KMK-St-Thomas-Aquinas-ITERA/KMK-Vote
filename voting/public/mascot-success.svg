@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" fill="none" role="img" aria-label="Maskot merpati Sora merayakan suara masuk">
+  <!-- Konfeti & kilau + gaya perayaan Opelia -->
+  <path d="M44 46v14M37 53h14" stroke="#FC696D" stroke-width="5" stroke-linecap="round"/>
+  <path d="M196 36v14M189 43h14" stroke="#261A00" stroke-width="5" stroke-linecap="round"/>
+  <path d="M198 148v12M192 154h12" stroke="#FC696D" stroke-width="4.5" stroke-linecap="round"/>
+  <rect x="64" y="28" width="12" height="12" rx="3" transform="rotate(24 64 28)" fill="#FFDF9E" stroke="#261A00" stroke-width="3"/>
+  <rect x="168" y="156" width="11" height="11" rx="3" transform="rotate(-18 168 156)" fill="#FFDF9E" stroke="#261A00" stroke-width="3"/>
+  <circle cx="36" cy="112" r="5" fill="#FFDF9E" stroke="#261A00" stroke-width="3"/>
+  <circle cx="212" cy="84" r="4.5" fill="#FC696D"/>
+
+  <!-- Merpati SORA terbang gembira ke kanan -->
+  <g transform="translate(8 6)">
+    <!-- Sayap belakang -->
+    <path d="M98 78 C92 46, 114 34, 128 58 L120 84 Z" fill="#3D2B06" stroke="#261A00" stroke-width="4" stroke-linejoin="round"/>
+    <!-- Tubuh utama merpati -->
+    <path d="M42 74
+             C38 78, 38 92, 44 108
+             C52 126, 68 136, 86 138
+             L54 152
+             C47 155, 48 164, 56 167
+             L76 173
+             C84 175, 92 171, 97 164
+             L108 151
+             C126 155, 148 148, 160 132
+             C171 117, 174 97, 172 82
+             L187 74
+             C191 72, 191 66, 187 64
+             L171 57
+             C167 42, 152 34, 136 37
+             C120 40, 110 53, 104 72
+             C96 86, 86 92, 74 88
+             C60 83, 49 70, 42 74 Z"
+          fill="#261A00"/>
+    <!-- Mata tersenyum riang (melengkung) -->
+    <path d="M142 62 C145 55, 154 55, 157 62" stroke="#FFFDF8" stroke-width="4.5" stroke-linecap="round"/>
+    <!-- Pipi merona coral halus -->
+    <circle cx="154" cy="73" r="4.5" fill="#FC696D"/>
+
+    <!-- Amplop suara bersegel centang di paruh -->
+    <g transform="translate(182 110) rotate(-14)">
+      <rect x="-34" y="-22" width="68" height="44" rx="9" fill="#FFF8EB" stroke="#261A00" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M-30 18 L-8 -1 M30 18 L8 -1" stroke="#261A00" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-30 -18 L0 5 L30 -18" stroke="#261A00" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="0" cy="4" r="11" fill="#FC696D"/>
+      <path d="M-4.5 4 L-1.2 7.2 L5 1" stroke="#FFFDF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

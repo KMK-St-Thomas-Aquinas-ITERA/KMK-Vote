@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 220" fill="none" role="img" aria-label="Maskot merpati Sora di jam pasir">
+  <!-- Bayangan bawah halus -->
+  <ellipse cx="100" cy="204" rx="46" ry="7" fill="#F3E7CC"/>
+
+  <!-- Tutup atas & bawah jam pasir (krem-emas & garis espresso tebal persis Opelia) -->
+  <rect x="44" y="18" width="112" height="16" rx="8" fill="#FFDF9E" stroke="#261A00" stroke-width="6"/>
+  <rect x="44" y="182" width="112" height="16" rx="8" fill="#FFDF9E" stroke="#261A00" stroke-width="6"/>
+
+  <!-- Tiang penyangga kiri & kanan -->
+  <path d="M58 34 V182 M142 34 V182" stroke="#261A00" stroke-width="5.5" stroke-linecap="round"/>
+
+  <!-- Kaca jam pasir -->
+  <path d="M64 34 H136 C136 74, 114 96, 100 108 C114 120, 136 142, 136 182 H64 C64 142, 86 120, 100 108 C86 96, 64 74, 64 34 Z"
+        fill="#FFFDF8" stroke="#261A00" stroke-width="5.5" stroke-linejoin="round"/>
+
+  <!-- Merpati SORA mungil mengintip di ruang atas jam pasir -->
+  <path d="M77 62 C77 48, 88 42, 100 42 C112 42, 123 48, 123 62 C123 78, 110 92, 100 101 C90 92, 77 78, 77 62 Z" fill="#261A00"/>
+  <circle cx="91" cy="64" r="6.5" fill="#FFFDF8"/>
+  <circle cx="109" cy="64" r="6.5" fill="#FFFDF8"/>
+  <circle cx="92" cy="65" r="2.6" fill="#261A00"/>
+  <circle cx="108" cy="65" r="2.6" fill="#261A00"/>
+  <path d="M97 72 L100 76 L103 72 Z" fill="#FFDF9E"/>
+
+  <!-- Tetesan pasir & gundukan pasir bawah dengan aksen coral -->
+  <line x1="100" y1="106" x2="100" y2="146" stroke="#261A00" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 8"/>
+  <path d="M71 178 C75 154, 88 144, 100 144 C112 144, 125 154, 129 178 Z" fill="#261A00"/>
+  <!-- Amplop mini coral di dasar pasir -->
+  <circle cx="100" cy="162" r="5" fill="#FC696D"/>
+
+  <!-- Kilau + kecil di ruang kaca bawah (persis Opelia 153514) -->
+  <path d="M80 138v8M76 142h8" stroke="#FC696D" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M120 132v8M116 136h8" stroke="#261A00" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

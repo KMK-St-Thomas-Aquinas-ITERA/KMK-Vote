@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, ShieldCheck, Sprout } from "lucide-react";
+import { ArrowUpRight, LogOut } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { Banner, Button, Card, CardTitle, PageIntro, Spinner, VoterBadge } from "@/components/ui";
-import { formatDateTime, formatToday } from "@/lib/voting/format";
+import { Banner, Button, Mascot, PageIntro, Spinner } from "@/components/ui";
+import { formatDateTime } from "@/lib/voting/format";
 import { useVoter } from "@/lib/voting/use-voter";
 
 export default function SelesaiPage() {
@@ -21,7 +21,7 @@ export default function SelesaiPage() {
 
   if (error) {
     return (
-      <AppShell>
+      <AppShell narrow>
         <Banner tone="error">{error}</Banner>
         <Button variant="secondary" onClick={reload} loading={reloading}>
           Coba lagi
@@ -32,64 +32,60 @@ export default function SelesaiPage() {
 
   if (!data || !election || participant?.status !== "VOTED") {
     return (
-      <AppShell>
+      <AppShell narrow>
         <Spinner />
       </AppShell>
     );
   }
 
+  const firstName = participant.fullName.trim().split(/\s+/)[0] || "";
+
   return (
-    <AppShell status={election.status} onSignOut={logout}>
-      <PageIntro eyebrow={formatToday()} title="Terima kasih, suaramu sudah masuk">
-        Partisipasimu dalam {election.name} telah tercatat dengan aman.
-      </PageIntro>
+    <AppShell narrow status={election.status} onSignOut={logout}>
+      <div className="flex flex-col items-center gap-4 pt-2 text-center">
+        <Mascot kind="success" size={164} />
+        <PageIntro centered eyebrow={election.name} title="Suaramu sudah tercatat">
+          Terima kasih sudah berpartisipasi
+          {firstName ? (
+            <>
+              , <strong className="font-bold text-coral-ink">{firstName}</strong>
+            </>
+          ) : null}
+          . Pilihanmu disimpan secara rahasia dan terpisah dari data dirimu.
+        </PageIntro>
+      </div>
 
-      <Card accent className="flex flex-col gap-4">
-        <div className="flex items-start gap-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-open-bg text-open-text" aria-hidden>
-            <ShieldCheck className="size-[18px]" strokeWidth={1.75} />
+      {/* 2 kartu ringkasan simetris gaya Opelia (154244) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="flex flex-col items-center justify-center rounded-card border-[1.5px] border-line bg-surface p-5 text-center">
+          <span className="text-lg font-semibold text-open-text">Tercatat</span>
+          <span className="mt-1 text-xs text-ink-3">Status hak pilih</span>
+        </div>
+        <div className="flex flex-col items-center justify-center rounded-card border-[1.5px] border-line bg-surface p-5 text-center">
+          <span className="whitespace-nowrap font-mono text-[13px] font-semibold text-ink tabular-nums">
+            {participant.votedAt ? formatDateTime(participant.votedAt) : "Baru saja"}
           </span>
-          <div className="min-w-0 flex-1">
-            <CardTitle aside={<VoterBadge status="VOTED" />}>Suara tersimpan aman</CardTitle>
-            <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
-              Pilihanmu disimpan terpisah dari data dirimu, sehingga panitia tidak dapat mengetahui siapa kandidat yang kamu pilih.
-            </p>
-          </div>
+          <span className="mt-1 text-xs text-ink-3">Waktu suara masuk</span>
         </div>
+      </div>
 
-        {participant.votedAt && (
-          <div className="rounded-control border border-line bg-canvas/80 px-4 py-3 text-xs font-bold text-ink-2 tabular-nums">
-            Tercatat pada {formatDateTime(participant.votedAt)}
-          </div>
-        )}
-      </Card>
+      <p className="text-center text-xs leading-relaxed text-ink-2">
+        Hasil rekapitulasi akan diumumkan panitia KMK St. Thomas Aquinas ITERA setelah waktu pemungutan suara berakhir.
+      </p>
 
-      <Card className="flex flex-col gap-5">
-        <div className="flex items-start gap-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-header text-gold-ink" aria-hidden>
-            <Sprout className="size-[18px]" strokeWidth={1.75} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <CardTitle>Tunggu pengumuman hasil</CardTitle>
-            <p className="mt-1 text-sm leading-relaxed text-ink-2">
-              Hasil rekapitulasi akan diumumkan panitia KMK ITERA setelah seluruh waktu pemungutan suara berakhir.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5 border-t border-line pt-4 sm:flex-row sm:justify-between">
-          <a
-            href="https://kmk.ukm.itera.ac.id/"
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface px-4 text-sm font-bold text-ink transition-colors hover:bg-sunken"
-          >
-            <span>Kembali ke web KMK</span>
-            <ArrowUpRight className="size-4" strokeWidth={1.75} aria-hidden />
-          </a>
-          <Button variant="secondary" onClick={logout}>
-            Keluar dari akun
-          </Button>
-        </div>
-      </Card>
+      <div className="mt-2 flex flex-col gap-2.5">
+        <a
+          href="https://kmk.ukm.itera.ac.id/"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control border-2 border-ink border-b-[4px] border-b-brand-deep bg-ink px-5 text-sm font-semibold text-canvas transition-[background-color,transform] duration-150 hover:bg-brand-hover active:translate-y-[1px] active:border-b-[3px]"
+        >
+          <span>Kembali ke website KMK</span>
+          <ArrowUpRight className="size-4" strokeWidth={1.75} aria-hidden />
+        </a>
+        <Button variant="secondary" onClick={logout} className="w-full">
+          <LogOut className="size-4" strokeWidth={1.75} aria-hidden />
+          Keluar dari akun
+        </Button>
+      </div>
     </AppShell>
   );
 }

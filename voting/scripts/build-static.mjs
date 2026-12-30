@@ -27,6 +27,8 @@ if (result.status !== 0) {
 const expectedFiles = [
   "index.html",
   "masuk/index.html",
+  "tentang/index.html",
+  "akses-ditolak/index.html",
   "auth/callback/index.html",
   "surat-suara/index.html",
   "selesai/index.html",
