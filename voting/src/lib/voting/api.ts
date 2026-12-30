@@ -34,6 +34,7 @@ export class VotingError extends Error {
   constructor(
     public code: VotingErrorCode,
     message: string,
+    public attemptedEmail?: string,
   ) {
     super(message);
     this.name = "VotingError";
@@ -268,7 +269,7 @@ export async function getVoterContext(): Promise<VoterContext | null> {
   const email = normalizeEmail(userData.user.email ?? "");
   if (!extractNim(email)) {
     await supabase.auth.signOut();
-    throw new VotingError("INVALID_EMAIL", INVALID_EMAIL_MESSAGE);
+    throw new VotingError("INVALID_EMAIL", INVALID_EMAIL_MESSAGE, email || undefined);
   }
 
   const displayName = resolveDisplayName(userData.user.user_metadata, email);
@@ -285,6 +286,7 @@ export async function getVoterContext(): Promise<VoterContext | null> {
   if (dptError) {
     const mapped = mapRpcError(dptError);
     if (mapped.code === "INVALID_EMAIL") {
+      mapped.attemptedEmail = email || undefined;
       await supabase.auth.signOut();
     }
     throw mapped;

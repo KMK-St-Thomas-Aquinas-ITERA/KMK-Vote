@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowUpRight, Check, LockKeyhole, LogIn, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, LogIn, Mail, Vote } from "lucide-react";
 import { Banner, Button } from "@/components/ui";
 import { Footer, Logo } from "@/components/app-shell";
 import { signInWithGoogle } from "@/lib/voting/api";
@@ -13,23 +13,33 @@ const EMAIL_SHAPE = /^[^\s@<>]{1,64}@[a-z0-9.-]{1,100}$/i;
 
 const VOTING_STEPS = [
   {
-    step: "1",
+    step: "01",
+    icon: Mail,
     title: "Masuk dengan email ITERA",
-    detail: "Gunakan akun Google @student.itera.ac.id milikmu",
+    detail: "Gunakan akun Google @student.itera.ac.id milikmu.",
   },
   {
-    step: "2",
-    title: "Otomatis cek daftar pemilih",
-    detail: "NIM kamu dicocokkan langsung dengan daftar anggota KMK",
+    step: "02",
+    icon: Vote,
+    title: "Pilih kandidat",
+    detail: "Lihat visi dan misi kandidat, lalu pilih calon yang ingin dipilih.",
   },
   {
-    step: "3",
-    title: "Pilih kandidat & kirim suara",
-    detail: "Pilihanmu rahasia dan hanya bisa dikirim satu kali",
+    step: "03",
+    icon: CheckCircle2,
+    title: "Konfirmasi suara anda",
+    detail: "Periksa kembali pilihanmu lalu kirim. Suaramu rahasia dan hanya bisa dikirim satu kali.",
   },
 ] as const;
 
-export function LoginView({ fallbackError }: { fallbackError?: "invalid_email" | null }) {
+export function LoginView({
+  fallbackError,
+  onPreviewLogin,
+}: {
+  fallbackError?: "invalid_email" | null;
+  /** Hanya dipakai di /sora/preview agar klik tombol tidak memicu Google OAuth */
+  onPreviewLogin?: () => void;
+}) {
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -48,6 +58,10 @@ export function LoginView({ fallbackError }: { fallbackError?: "invalid_email" |
   const error = actionError ?? queryError;
 
   async function login() {
+    if (onPreviewLogin) {
+      onPreviewLogin();
+      return;
+    }
     setLoading(true);
     setActionError(null);
     const result = await signInWithGoogle();
@@ -59,118 +73,140 @@ export function LoginView({ fallbackError }: { fallbackError?: "invalid_email" |
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas lg:grid lg:grid-cols-[1.05fr_0.95fr]">
-      {/* Panel kiri: identitas resmi KMK St. Thomas Aquinas ITERA */}
-      <section className="flex flex-col justify-between bg-brand px-6 py-8 text-surface sm:px-10 sm:py-10 lg:px-14 lg:py-12">
-        <div className="mx-auto flex w-full max-w-md flex-col gap-8 lg:mx-0 lg:max-w-lg">
-          <div className="flex items-center justify-between gap-4">
-            <Logo inverted />
-            <a
-              href="https://kmk.ukm.itera.ac.id/"
-              className="inline-flex items-center gap-1 text-xs font-bold text-gold/90 hover:text-gold transition-colors"
-            >
-              <span>Web KMK</span>
-              <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-            </a>
-          </div>
-
-          <div className="flex flex-col gap-4 pt-2 lg:pt-8">
-            <p className="text-xs font-bold text-gold">
-              Pemilihan Raya · KMK St. Thomas Aquinas ITERA
-            </p>
-            <h1 className="font-serif text-4xl font-bold leading-[1.1] tracking-[-0.02em] text-surface sm:text-[44px]">
-              Pilih pemimpin KMK berikutnya
-            </h1>
-            <p className="max-w-md text-sm leading-relaxed text-surface/85 sm:text-[15px]">
-              Gunakan hak pilihmu dengan mudah, cepat, dan rahasia. Satu mahasiswa hanya dapat memberikan satu suara.
-            </p>
-          </div>
-
-          {/* Panduan 3 langkah mudah dipahami */}
-          <div className="hidden rounded-card border border-gold/20 bg-brand-deep/75 p-5 lg:block">
-            <div className="flex items-center justify-between border-b border-gold/15 pb-3">
-              <span className="text-xs font-bold text-gold">Cara memilih (3 langkah)</span>
-              <span className="inline-flex items-center gap-1.5 rounded-tag bg-coral/20 px-2 py-0.5 text-xs font-bold text-gold">
-                <LockKeyhole className="size-3.5" strokeWidth={1.75} aria-hidden />
-                Rahasia
-              </span>
-            </div>
-            <ol className="mt-4 flex flex-col gap-4">
-              {VOTING_STEPS.map((item) => (
-                <li key={item.step} className="flex items-start gap-3">
-                  <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-tag bg-coral text-xs font-bold tabular-nums text-surface">
-                    {item.step}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-surface">{item.title}</p>
-                    <p className="text-xs leading-relaxed text-surface/75">{item.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
+    <div className="flex min-h-dvh flex-col">
+      {/* Header khas kmk.ukm.itera.ac.id */}
+      <header className="sticky top-0 z-10 border-b border-line bg-gradient-to-r from-header to-header-end/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-4 px-5 sm:h-[70px] sm:px-6">
+          <Logo subtitle="Institut Teknologi Sumatera" />
+          <a
+            href="https://kmk.ukm.itera.ac.id/"
+            className="inline-flex items-center gap-1.5 rounded-control px-3 py-2 text-xs font-bold text-ink transition-colors hover:bg-gold/70 sm:text-sm"
+          >
+            <span>Website KMK</span>
+            <ArrowUpRight className="size-4" strokeWidth={1.75} aria-hidden />
+          </a>
         </div>
+      </header>
 
-        <p className="mt-8 hidden text-xs text-surface/65 lg:block">
-          © 2026 · KMK St. Thomas Aquinas · Institut Teknologi Sumatera
-        </p>
-      </section>
-
-      {/* Panel kanan: kartu masuk Google ITERA */}
-      <main className="sora-enter flex flex-1 flex-col justify-between px-5 py-8 sm:px-8 lg:justify-center lg:px-14">
-        <div className="mx-auto w-full max-w-md">
-          <div className="paper-card rounded-card border border-line border-t-[3px] border-t-coral bg-surface p-6 sm:p-8">
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-bold text-coral-ink">Bilik suara online</p>
-              <h2 className="font-serif text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink">
-                Masuk untuk memilih
-              </h2>
-              <p className="text-sm leading-relaxed text-ink-2">
-                Klik tombol di bawah, lalu pilih akun Google mahasiswa ITERA milikmu.
+      {/* Konten utama hangat & cerah mengikuti WelcomeSection kmk.ukm.itera.ac.id */}
+      <main className="sora-enter mx-auto flex w-full max-w-5xl flex-1 items-center px-5 py-10 sm:px-6 sm:py-14">
+        <div className="grid w-full items-center gap-10 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
+          {/* Kolom kiri: sambutan & panduan 3 langkah */}
+          <section className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2.5">
+              <p className="text-xs font-bold text-maroon sm:text-sm">
+                SORA KMK · Pemilihan Raya KMK ITERA
+              </p>
+              <h1 className="font-serif text-3xl font-bold leading-[1.14] tracking-[-0.02em] text-ink sm:text-4xl lg:text-[42px]">
+                Gunakan hak pilihmu untuk KMK yang lebih baik
+              </h1>
+              <div className="mt-1 h-1 w-20 rounded-full bg-coral" aria-hidden />
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-ink-2 sm:text-base">
+                Bilik suara online resmi KMK St. Thomas Aquinas ITERA. Masuk dengan email mahasiswa ITERA milikmu untuk memilih dengan cepat, mudah, dan rahasia.
               </p>
             </div>
 
-            {error && (
-              <div className="mt-5">
-                <Banner tone="error">{error}</Banner>
+            {/* Alur 3 langkah terpadu dengan garis penghubung vertikal */}
+            <div className="paper-card rounded-card border border-line bg-surface p-5 sm:p-6">
+              <div className="border-b border-line pb-3.5">
+                <p className="font-serif text-sm font-bold text-ink">Alur pemungutan suara</p>
               </div>
-            )}
-
-            <div className="mt-6 flex flex-col gap-3">
-              <Button variant="primary" onClick={login} loading={loading} className="min-h-12 w-full">
-                {!loading && <LogIn className="size-4" strokeWidth={1.75} aria-hidden />}
-                Masuk dengan Google ITERA
-              </Button>
-              {attemptedEmail && errorParam === "invalid_email" ? (
-                <p className="text-xs font-bold text-danger wrap-anywhere">
-                  Email yang dicoba: {attemptedEmail}
-                </p>
-              ) : (
-                <p className="text-xs text-ink-3">
-                  Wajib memakai email berakhiran @student.itera.ac.id
-                </p>
-              )}
+              <ol className="mt-4 flex flex-col">
+                {VOTING_STEPS.map((item, idx) => {
+                  const Icon = item.icon;
+                  const isLast = idx === VOTING_STEPS.length - 1;
+                  return (
+                    <li key={item.step} className="relative flex gap-3.5 pb-5 last:pb-0">
+                      {!isLast && (
+                        <span
+                          className="absolute top-10 bottom-1 left-[19px] w-0.5 rounded-full bg-gradient-to-b from-coral/60 to-line"
+                          aria-hidden
+                        />
+                      )}
+                      <span
+                        className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full border border-line bg-header text-gold-ink"
+                        aria-hidden
+                      >
+                        <Icon className="size-[18px]" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 pt-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-coral-ink tabular-nums">
+                            Langkah {item.step}
+                          </span>
+                        </div>
+                        <p className="text-sm font-bold leading-snug text-ink">{item.title}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-ink-2">{item.detail}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
             </div>
+          </section>
 
-            <div className="mt-6 flex flex-col gap-3 border-t border-line pt-5">
-              <div className="flex items-start gap-2.5 text-xs leading-relaxed text-ink-2">
-                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-coral-ink" strokeWidth={1.75} aria-hidden />
-                <span>
-                  Pilihanmu bersifat rahasia. Panitia hanya melihat apakah kamu sudah memilih, bukan siapa yang kamu pilih.
+          {/* Kolom kanan: kartu masuk bilik suara */}
+          <section className="w-full">
+            <div className="paper-card rounded-card border border-line border-t-[3px] border-t-coral bg-surface p-6 sm:p-8">
+              <div className="flex items-center gap-3.5">
+                <span
+                  className="grid size-12 shrink-0 place-items-center rounded-full bg-header text-gold-ink"
+                  aria-hidden
+                >
+                  <Vote className="size-5" strokeWidth={1.75} />
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-maroon">Bilik suara online</p>
+                  <h2 className="font-serif text-2xl font-bold leading-tight text-ink">
+                    Masuk untuk memilih
+                  </h2>
+                </div>
+              </div>
+
+              <p className="mt-4 text-sm leading-relaxed text-ink-2">
+                Klik tombol di bawah, lalu pilih akun Google mahasiswa ITERA milikmu untuk masuk ke surat suara.
+              </p>
+
+              {error && (
+                <div className="mt-5">
+                  <Banner tone="error">{error}</Banner>
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-col gap-3">
+                <Button variant="primary" onClick={login} loading={loading} className="min-h-12 w-full">
+                  {!loading && <LogIn className="size-4" strokeWidth={1.75} aria-hidden />}
+                  Masuk dengan Google ITERA
+                </Button>
+                {attemptedEmail && errorParam === "invalid_email" ? (
+                  <p className="text-xs font-bold text-danger wrap-anywhere">
+                    Email yang dicoba: {attemptedEmail}
+                  </p>
+                ) : (
+                  <p className="text-center text-xs text-ink-3">
+                    Wajib memakai email berakhiran @student.itera.ac.id
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-6 border-t border-line pt-4 text-center text-xs text-ink-2">
+                <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                  <Mail className="size-3.5 shrink-0 text-gold-ink" strokeWidth={1.75} aria-hidden />
+                  <span>Mengalami kendala saat masuk? Hubungi</span>
+                  <a
+                    href="mailto:kmkvoting@gmail.com"
+                    className="font-bold text-coral-ink underline-offset-2 hover:underline"
+                  >
+                    kmkvoting@gmail.com
+                  </a>
                 </span>
               </div>
-              <div className="flex items-start gap-2.5 text-xs leading-relaxed text-ink-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-success" strokeWidth={1.75} aria-hidden />
-                <span>Jika NIM kamu belum terdaftar, kamu bisa melapor ke panitia/Validator untuk dibantu.</span>
-              </div>
             </div>
-          </div>
-        </div>
-
-        <div className="mt-8 lg:hidden">
-          <Footer />
+          </section>
         </div>
       </main>
+
+      <Footer />
     </div>
   );
 }

@@ -32,7 +32,7 @@ function AuthCallbackContent() {
       const nextPath = sanitizeNextPath(searchParams.get("next"));
 
       if (oauthError) {
-        router.replace("/?error=oauth_failed");
+        router.replace("/akses-ditolak?reason=oauth_failed");
         return;
       }
 
@@ -57,24 +57,24 @@ function AuthCallbackContent() {
         }
 
         if (!user) {
-          await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-          router.replace("/?error=oauth_failed");
+          await supabase.auth.signOut({ scope: "local" }).catch(() => { });
+          router.replace("/akses-ditolak?reason=oauth_failed");
           return;
         }
 
         const email = user.email ?? "";
         if (!extractNim(email)) {
-          await supabase.auth.signOut().catch(() => {});
-          const params = new URLSearchParams({ error: "invalid_email" });
+          await supabase.auth.signOut().catch(() => { });
+          const params = new URLSearchParams({ reason: "invalid_email" });
           if (email) params.set("email", email);
-          router.replace(`/?${params.toString()}`);
+          router.replace(`/akses-ditolak?${params.toString()}`);
           return;
         }
 
         router.replace(nextPath);
       } catch {
-        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-        router.replace("/?error=oauth_failed");
+        await supabase.auth.signOut({ scope: "local" }).catch(() => { });
+        router.replace("/akses-ditolak?reason=oauth_failed");
       }
     }
 

@@ -36,7 +36,7 @@ export default function SuratSuaraPage() {
       return;
     }
     if (!data.inDpt || !participant || participant.status !== "BELUM_MEMILIH") {
-      router.replace(participant?.status === "VOTED" ? "/selesai" : "/");
+      router.replace(participant?.status === "VOTED" ? "/selesai" : "/akses-ditolak?reason=not_in_dpt");
       return;
     }
 
@@ -189,7 +189,7 @@ export default function SuratSuaraPage() {
         )}
         <Card accent className="flex flex-col gap-5">
           <div className="flex items-start gap-3.5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-control bg-header text-ink" aria-hidden>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-header text-gold-ink" aria-hidden>
               <Info className="size-[18px]" strokeWidth={1.75} />
             </span>
             <div className="min-w-0 flex-1">
@@ -221,7 +221,7 @@ export default function SuratSuaraPage() {
           aria-label="Ringkasan pilihan"
           className="sticky bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur-xs"
         >
-          <div className="mx-auto flex w-full max-w-xl items-center justify-between gap-4 px-5 py-4 sm:px-6">
+          <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-4 px-5 py-4 sm:px-6">
             <div>
               <p className="text-sm font-bold text-ink tabular-nums">
                 {filled} dari {positions.length} jabatan
@@ -277,7 +277,7 @@ export default function SuratSuaraPage() {
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-tag bg-header text-xs font-bold tabular-nums text-ink">
+                <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-header font-serif text-xs font-bold tabular-nums text-gold-ink">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <h2 id={`jabatan-${pos.id}`} className="min-w-0 font-serif text-lg font-bold text-ink wrap-anywhere">
@@ -318,7 +318,7 @@ export default function SuratSuaraPage() {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-control bg-header text-ink" aria-hidden>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-header text-gold-ink" aria-hidden>
               <CircleCheck className="size-[18px]" strokeWidth={1.75} />
             </span>
             <div>

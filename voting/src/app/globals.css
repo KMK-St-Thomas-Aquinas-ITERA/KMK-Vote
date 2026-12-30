@@ -5,9 +5,10 @@
   --canvas: #fff8eb;
   --surface: #ffffff;
   --header-bg: #fcedc6;
-  --sunken: #f7ebd2;
-  --border: rgba(38, 26, 0, 0.11);
-  --border-strong: rgba(38, 26, 0, 0.2);
+  --header-end: #fce6b4;
+  --sunken: #faf0d7;
+  --border: rgba(212, 175, 55, 0.32);
+  --border-strong: rgba(121, 89, 0, 0.28);
   --text: #261a00;
   --text-secondary: #4e4230;
   --text-muted: #6e5f4a;
@@ -15,10 +16,12 @@
   --brand-hover: #3c2a05;
   --brand-deep: #1b1200;
   --brand-coral: #fc696d;
-  --brand-coral-ink: #c6393e;
-  --brand-coral-hover: #ae2e33;
+  --brand-coral-ink: #d6454a;
+  --brand-coral-hover: #be363b;
+  --brand-maroon: #8b2e2f;
   --brand-gold: #ffdf9e;
-  --brand-soft: #fdf1d6;
+  --gold-ink: #795900;
+  --brand-soft: #fff3d6;
   --draft-bg: #f2e8d2;
   --draft-text: #5c4c34;
   --open-bg: #e5f1dc;
@@ -31,7 +34,7 @@
   --danger-bg: #fde8e8;
   --success: #2f5e1e;
   --warning: #a66914;
-  --shadow-paper: 0 1px 2px rgba(38, 26, 0, 0.05), 0 10px 28px -16px rgba(38, 26, 0, 0.12);
+  --shadow-paper: 0 2px 6px rgba(38, 26, 0, 0.04), 0 12px 28px -16px rgba(121, 89, 0, 0.16);
   --shadow-dialog: 0 18px 44px -12px rgba(38, 26, 0, 0.25);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -40,6 +43,7 @@
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-header: var(--header-bg);
+  --color-header-end: var(--header-end);
   --color-sunken: var(--sunken);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
@@ -52,7 +56,9 @@
   --color-coral: var(--brand-coral);
   --color-coral-ink: var(--brand-coral-ink);
   --color-coral-hover: var(--brand-coral-hover);
+  --color-maroon: var(--brand-maroon);
   --color-gold: var(--brand-gold);
+  --color-gold-ink: var(--gold-ink);
   --color-brand-soft: var(--brand-soft);
   --color-draft-bg: var(--draft-bg);
   --color-draft-text: var(--draft-text);
@@ -74,7 +80,8 @@
 }
 
 body {
-  background: var(--canvas);
+  background: linear-gradient(180deg, #fff8eb 0%, #fff8eb 65%, rgba(252, 237, 198, 0.48) 100%);
+  min-height: 100dvh;
   color: var(--text);
   text-rendering: optimizeLegibility;
 }

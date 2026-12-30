@@ -33,10 +33,10 @@ export function CandidateCard({
 
   return (
     <div
-      className={`rounded-control border p-4 transition-[background-color,border-color] duration-150 ${
+      className={`rounded-control border p-4 transition-[background-color,border-color,box-shadow] duration-150 ${
         selected
-          ? "border-coral-ink bg-brand-soft/80"
-          : "border-line bg-canvas/60 hover:border-line-strong hover:bg-canvas"
+          ? "border-coral-ink bg-brand-soft shadow-xs"
+          : "border-line bg-surface hover:border-line-strong hover:bg-canvas/70"
       }`}
     >
       <label htmlFor={inputId} className="flex cursor-pointer items-center gap-4">
@@ -50,7 +50,7 @@ export function CandidateCard({
           />
         ) : (
           <span
-            className="grid h-[72px] w-16 shrink-0 place-items-center rounded-tag bg-header font-serif text-lg font-bold text-ink"
+            className="grid h-[72px] w-16 shrink-0 place-items-center rounded-tag bg-header font-serif text-lg font-bold text-gold-ink"
             aria-hidden
           >
             {initials(candidate.name)}
@@ -58,11 +58,11 @@ export function CandidateCard({
         )}
         <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
           {candidate.number !== null && (
-            <span className="text-xs font-bold text-coral-ink tabular-nums">
+            <span className="inline-flex w-fit items-center rounded-tag bg-header px-2 py-0.5 text-[11px] font-bold text-gold-ink tabular-nums">
               Nomor {String(candidate.number).padStart(2, "0")}
             </span>
           )}
-          <span className="text-[15px] font-bold leading-snug text-ink">{candidate.name}</span>
+          <span className="font-serif text-base font-bold leading-snug text-ink">{candidate.name}</span>
           {candidate.profile && <span className="text-xs leading-relaxed text-ink-2">{candidate.profile}</span>}
         </span>
         <input

@@ -46,7 +46,7 @@ export default function SelesaiPage() {
 
       <Card accent className="flex flex-col gap-4">
         <div className="flex items-start gap-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-control bg-open-bg text-open-text" aria-hidden>
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-open-bg text-open-text" aria-hidden>
             <ShieldCheck className="size-[18px]" strokeWidth={1.75} />
           </span>
           <div className="min-w-0 flex-1">
@@ -66,7 +66,7 @@ export default function SelesaiPage() {
 
       <Card className="flex flex-col gap-5">
         <div className="flex items-start gap-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-control bg-header text-ink" aria-hidden>
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-header text-gold-ink" aria-hidden>
             <Sprout className="size-[18px]" strokeWidth={1.75} />
           </span>
           <div className="min-w-0 flex-1">

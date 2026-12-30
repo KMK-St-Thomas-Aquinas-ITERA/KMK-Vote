@@ -8,7 +8,7 @@ import type { VoterContext } from "./types";
 
 type Result =
   | { data: VoterContext }
-  | { unauthenticated: true; authError?: "invalid_email" }
+  | { unauthenticated: true; authError?: "invalid_email"; attemptedEmail?: string }
   | { error: string };
 
 async function consumeOAuthCodeIfPresent(): Promise<void> {
@@ -23,7 +23,7 @@ async function consumeOAuthCodeIfPresent(): Promise<void> {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
-      await supabase.auth.exchangeCodeForSession(code).catch(() => {});
+      await supabase.auth.exchangeCodeForSession(code).catch(() => { });
     }
   } finally {
     url.searchParams.delete("code");
@@ -42,7 +42,7 @@ async function fetchVoter(): Promise<Result> {
   } catch (e) {
     if (e instanceof VotingError) {
       if (e.code === "INVALID_EMAIL") {
-        return { unauthenticated: true, authError: "invalid_email" };
+        return { unauthenticated: true, authError: "invalid_email", attemptedEmail: e.attemptedEmail };
       }
       if (e.code === "AUTH") {
         return { unauthenticated: true };
@@ -74,12 +74,18 @@ export function useVoter(options?: { redirectWhenSignedOut?: boolean }) {
       if (!active) return;
       setReloading(false);
       if ("unauthenticated" in result) {
+        if (result.authError === "invalid_email") {
+          const params = new URLSearchParams({ reason: "invalid_email" });
+          if (result.attemptedEmail) params.set("email", result.attemptedEmail);
+          router.replace(`/akses-ditolak?${params.toString()}`);
+          return;
+        }
         if (redirectWhenSignedOut) {
-          router.replace(result.authError === "invalid_email" ? "/?error=invalid_email" : "/");
+          router.replace("/");
         } else {
           setData(null);
           setError(null);
-          setAuthError(result.authError ?? null);
+          setAuthError(null);
           setUnauthenticated(true);
         }
       } else if ("error" in result) {

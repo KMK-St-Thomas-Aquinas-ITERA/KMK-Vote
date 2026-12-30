@@ -104,11 +104,12 @@ export function VoterBadge({ status }: { status: VoterStatus }) {
 export function PageIntro({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-xs font-bold text-ink-3 tabular-nums wrap-anywhere">{eyebrow}</p>
+      <p className="text-xs font-bold text-maroon tabular-nums wrap-anywhere">{eyebrow}</p>
       <h1 className="font-serif text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[32px] wrap-anywhere">
         {title}
       </h1>
-      {children && <p className="mt-0.5 text-sm leading-relaxed text-ink-2 wrap-anywhere">{children}</p>}
+      <div className="mt-0.5 h-1 w-14 rounded-full bg-coral" aria-hidden />
+      {children && <p className="mt-1 text-sm leading-relaxed text-ink-2 wrap-anywhere">{children}</p>}
     </div>
   );
 }

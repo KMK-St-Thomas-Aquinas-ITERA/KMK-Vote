@@ -3,7 +3,7 @@
 import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, CircleCheck, Clock3, LockKeyhole, UserX } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CircleCheck, Clock3, LockKeyhole } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { LoginView } from "@/components/login-view";
 import { Banner, Button, Card, CardTitle, ElectionBadge, PageIntro, Spinner, VoterBadge } from "@/components/ui";
@@ -35,12 +35,15 @@ function BerandaContent() {
     data?.election?.status === "OPEN" &&
     data.inDpt &&
     data.participant?.status === "BELUM_MEMILIH";
+  const notInDpt = data?.election?.status === "OPEN" && (!data.inDpt || !data.participant);
 
-  // VOT-FR-03/04: pemilih DPT aktif langsung diarahkan ke surat suara; yang sudah memilih langsung ke /selesai.
+  // VOT-FR-03/04: pemilih DPT aktif langsung ke surat suara; yang sudah memilih ke /selesai;
+  // yang NIM-nya belum terdaftar di DPT langsung ke halaman khusus /akses-ditolak.
   useEffect(() => {
     if (hasVoted) router.replace("/selesai");
     else if (readyToVote) router.replace("/surat-suara");
-  }, [hasVoted, readyToVote, router]);
+    else if (notInDpt) router.replace("/akses-ditolak?reason=not_in_dpt");
+  }, [hasVoted, readyToVote, notInDpt, router]);
 
   if (unauthenticated) {
     return <LoginView fallbackError={authError} />;
@@ -55,7 +58,7 @@ function BerandaContent() {
       </AppShell>
     );
   }
-  if (!data || hasVoted || readyToVote) {
+  if (!data || hasVoted || readyToVote || notInDpt) {
     return (
       <AppShell>
         <Spinner label={readyToVote ? "Membuka surat suara" : "Memuat"} />
@@ -63,13 +66,11 @@ function BerandaContent() {
     );
   }
 
-  const { session, election, participant, inDpt, notInDptNim, notInDptMessage } = data;
+  const { session, election, participant, inDpt } = data;
   const pageTitle =
     !election || election.status !== "OPEN"
       ? election?.name || "Pemilihan KMK ITERA"
-      : !inDpt || !participant
-        ? "Cek daftar pemilih"
-        : election.name;
+      : election.name;
 
   return (
     <AppShell status={election?.status} onSignOut={logout}>
@@ -79,22 +80,12 @@ function BerandaContent() {
 
       {!election || election.status !== "OPEN" ? (
         <ElectionClosedCard election={election} participant={participant} onSignOut={logout} />
-      ) : !inDpt || !participant ? (
-        <NotInDptCard
-          election={election}
-          nim={notInDptNim ?? null}
-          email={session.email}
-          message={notInDptMessage ?? null}
-          reloading={reloading}
-          onReload={reload}
-          onSignOut={logout}
-        />
-      ) : (
+      ) : participant ? (
         <>
           <VoterCard participant={participant} />
           <NextStep />
         </>
-      )}
+      ) : null}
     </AppShell>
   );
 }
@@ -103,64 +94,6 @@ function subtitle(election: Election | null, participant: Participant | null, in
   if (!election || election.status !== "OPEN") return `Akun aktif: ${email}`;
   if (!inDpt || !participant) return "NIM kamu belum ditemukan pada daftar pemilih periode ini";
   return "Namamu sudah terdaftar — silakan lanjut ke halaman surat suara";
-}
-
-function NotInDptCard({
-  election,
-  nim,
-  email,
-  message,
-  reloading,
-  onReload,
-  onSignOut,
-}: {
-  election: Election;
-  nim: string | null;
-  email: string;
-  message: string | null;
-  reloading: boolean;
-  onReload: () => void;
-  onSignOut: () => void;
-}) {
-  return (
-    <Card accent className="flex flex-col gap-5">
-      <div className="flex items-start gap-3.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-danger-bg text-danger" aria-hidden>
-          <UserX className="size-[18px]" strokeWidth={1.75} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <CardTitle aside={<ElectionBadge status={election.status} />}>NIM belum terdaftar</CardTitle>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
-            {message ||
-              "NIM kamu belum masuk dalam daftar pemilih tetap (DPT) periode ini. Kalau kamu anggota KMK ITERA, ikuti 2 langkah berikut:"}
-          </p>
-        </div>
-      </div>
-
-      <ol className="flex flex-col gap-2 rounded-control border border-line bg-canvas/80 px-4 py-3 text-xs leading-relaxed text-ink-2">
-        <li>
-          <span className="font-bold text-ink">1. Hubungi panitia / Validator KMK</span> dan tunjukkan KTM atau bukti keanggotaan untuk didaftarkan.
-        </li>
-        <li>
-          <span className="font-bold text-ink">2. Klik tombol Muat ulang status</span> di bawah ini setelah panitia selesai menambahkan NIM kamu.
-        </li>
-      </ol>
-
-      <dl className="divide-y divide-line rounded-control border border-line bg-canvas/50 px-4">
-        <Row label="Email yang dipakai" value={email} />
-        {nim && <Row label="NIM terdeteksi" value={nim} mono />}
-      </dl>
-
-      <div className="flex flex-col gap-2.5 sm:flex-row">
-        <Button onClick={onReload} loading={reloading} className="sm:flex-1">
-          Muat ulang status
-        </Button>
-        <Button variant="secondary" onClick={onSignOut} className="sm:w-auto">
-          Keluar
-        </Button>
-      </div>
-    </Card>
-  );
 }
 
 function ElectionClosedCard({
@@ -179,7 +112,7 @@ function ElectionClosedCard({
   return (
     <Card accent className="flex flex-col gap-5">
       <div className="flex items-start gap-3.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-header text-ink" aria-hidden>
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-header text-gold-ink" aria-hidden>
           <Icon className="size-[18px]" strokeWidth={1.75} />
         </span>
         <div className="min-w-0 flex-1">
@@ -261,7 +194,7 @@ function NextStep() {
   return (
     <Card className="flex flex-col gap-5">
       <div className="flex items-start gap-3.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-open-bg text-open-text" aria-hidden>
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-open-bg text-open-text" aria-hidden>
           <CircleCheck className="size-[18px]" strokeWidth={1.75} />
         </span>
         <div className="min-w-0 flex-1">
