@@ -118,9 +118,14 @@ export function CandidateForm({
       setIsUploading(false);
 
       if (uploadError) {
+        const isRlsDenied = uploadError.message
+          ?.toLowerCase()
+          .includes("row-level security");
         setFileError(
-          uploadError.message ||
-            "Gagal mengunggah foto kandidat ke Supabase Storage.",
+          isRlsDenied
+            ? "Foto kandidat hanya dapat diunggah atau diubah saat periode masih berstatus DRAFT."
+            : uploadError.message ||
+                "Gagal mengunggah foto kandidat ke Supabase Storage.",
         );
         return;
       }
