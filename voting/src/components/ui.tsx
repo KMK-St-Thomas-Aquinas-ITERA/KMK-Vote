@@ -64,7 +64,7 @@ export function Card({
   );
 }
 
-export type MascotKind = "welcome" | "success" | "denied" | "waiting" | "about";
+export type MascotKind = "welcome" | "success" | "denied" | "waiting" | "about" | "not-found";
 
 const MASCOT_META: Record<MascotKind, { src: string; alt: string }> = {
   welcome: { src: "/sora/mascot-welcome.svg", alt: "Maskot merpati Sora membawa surat suara" },
@@ -72,6 +72,7 @@ const MASCOT_META: Record<MascotKind, { src: string; alt: string }> = {
   denied: { src: "/sora/mascot-denied.svg", alt: "Maskot merpati Sora memeriksa data pemilih" },
   waiting: { src: "/sora/mascot-waiting.svg", alt: "Maskot merpati Sora menunggu di jam pasir" },
   about: { src: "/sora/mascot-about.svg", alt: "Maskot merpati Sora memasukkan surat suara ke kotak suara" },
+  "not-found": { src: "/sora/mascot-not-found.svg", alt: "Maskot merpati Sora meminta maaf karena halaman tidak ditemukan" },
 };
 
 export function Mascot({

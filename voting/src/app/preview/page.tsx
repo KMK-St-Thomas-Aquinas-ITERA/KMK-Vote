@@ -88,7 +88,8 @@ type PreviewTab =
   | "email-ditolak"
   | "belum-dpt"
   | "belum-buka"
-  | "memuat";
+  | "memuat"
+  | "not-found";
 
 const TABS: readonly [PreviewTab, string][] = [
   ["masuk", "Masuk"],
@@ -99,6 +100,7 @@ const TABS: readonly [PreviewTab, string][] = [
   ["belum-dpt", "Belum di DPT"],
   ["belum-buka", "Belum dibuka"],
   ["memuat", "Memuat"],
+  ["not-found", "404"],
 ];
 
 function PreviewToolbar({ tab, onChange }: { tab: PreviewTab; onChange: (t: PreviewTab) => void }) {
@@ -240,6 +242,32 @@ export default function DesignPreviewPage() {
         <PreviewToolbar tab={tab} onChange={setTab} />
         <AppShell narrow>
           <Spinner label="Memuat" />
+        </AppShell>
+      </div>
+    );
+  }
+
+  if (tab === "not-found") {
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <PreviewToolbar tab={tab} onChange={setTab} />
+        <AppShell narrow showKmkLink>
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 py-4 text-center">
+            <Mascot kind="not-found" size={168} />
+            <PageIntro centered eyebrow="404 · HALAMAN TIDAK DITEMUKAN" title="Maaf, halaman ini tidak ada">
+              Alamat yang kamu buka mungkin salah ketik atau halamannya sudah dipindahkan. Yuk kembali ke halaman utama
+              Sora KMK.
+            </PageIntro>
+            <div className="flex w-full flex-col gap-2.5 pt-1">
+              <Button variant="primary" onClick={() => setTab("masuk")} className="w-full">
+                <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
+                <span>Kembali ke halaman utama</span>
+              </Button>
+              <Button variant="secondary" onClick={() => setTab("tentang")} className="w-full">
+                Apa itu Sora KMK?
+              </Button>
+            </div>
+          </div>
         </AppShell>
       </div>
     );
