@@ -20,7 +20,6 @@ export default async function NewPeriodPage() {
       <PageHeading
         eyebrow="Periode baru"
         title="Buat periode pemilu"
-        description="Periode baru disimpan sebagai DRAFT. Setiap periode menggunakan struktur tabel yang sama berdasarkan election_id."
       />
       <Card>
         <PeriodForm
