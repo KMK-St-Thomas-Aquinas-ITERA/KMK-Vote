@@ -127,21 +127,21 @@ export function LoginView({
             Gunakan hak pilihmu hari ini
           </h1>
           <p className="mt-2 max-w-sm text-sm leading-relaxed text-ink-2">
-            Pemilihan Raya KMK St. Thomas Aquinas ITERA. Masuk dengan email mahasiswa ITERA untuk mulai memilih.{" "}
+            Satu suara darimu menentukan arah KMK St. Thomas Aquinas ITERA berikutnya.{" "}
             {onPreviewAbout ? (
               <button
                 type="button"
                 onClick={onPreviewAbout}
                 className="inline cursor-pointer font-medium text-ink underline decoration-ink/30 underline-offset-4 transition-colors hover:text-coral-ink hover:decoration-coral-ink"
               >
-                Apa itu Sora KMK?
+                Apa itu Sora?
               </button>
             ) : (
               <Link
                 href="/tentang"
                 className="inline font-medium text-ink underline decoration-ink/30 underline-offset-4 transition-colors hover:text-coral-ink hover:decoration-coral-ink"
               >
-                Apa itu Sora KMK?
+                Apa itu Sora?
               </Link>
             )}
           </p>
