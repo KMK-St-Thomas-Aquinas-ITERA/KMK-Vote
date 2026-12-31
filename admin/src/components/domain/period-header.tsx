@@ -1,5 +1,9 @@
 import { Check, Pencil } from "lucide-react";
-import type { Election, ElectionStatus } from "@/lib/domain/types";
+import type {
+  Election,
+  ElectionStatus,
+  ReadinessCheck,
+} from "@/lib/domain/types";
 import { routes } from "@/lib/routes";
 import { Badge, ButtonLink } from "@/components/ui";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
@@ -15,7 +19,13 @@ function stepTimestamp(election: Election, step: ElectionStatus): string {
   return election.lockedAt ?? "Belum dikunci";
 }
 
-export function PeriodHeader({ election }: { election: Election }) {
+export function PeriodHeader({
+  election,
+  openBlockingChecks = [],
+}: {
+  election: Election;
+  openBlockingChecks?: ReadinessCheck[];
+}) {
   const currentIndex = LIFECYCLE_ORDER.indexOf(election.status);
 
   return (
@@ -45,7 +55,11 @@ export function PeriodHeader({ election }: { election: Election }) {
               <span>Ubah</span>
             </ButtonLink>
           )}
-          <LifecycleActions id={election.id} status={election.status} />
+          <LifecycleActions
+            id={election.id}
+            status={election.status}
+            openBlockingChecks={openBlockingChecks}
+          />
         </div>
       </div>
 
