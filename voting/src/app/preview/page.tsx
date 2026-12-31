@@ -419,8 +419,8 @@ export default function DesignPreviewPage() {
               <Mascot kind="success" size={164} />
               <PageIntro centered eyebrow="Pemira KMK ITERA 2026/2027" title="Suaramu sudah tercatat">
                 Terima kasih sudah berpartisipasi,{" "}
-                <strong className="font-bold text-coral-ink">Mario</strong>. Pilihanmu disimpan secara rahasia dan
-                terpisah dari data dirimu.
+                <strong className="font-bold text-coral-ink">Mario</strong>. Pilihanmu telah diterima dan dijaga
+                kerahasiaannya.
               </PageIntro>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

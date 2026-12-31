@@ -7,19 +7,19 @@ import { Button, PageIntro } from "@/components/ui";
 
 const KEY_PRINCIPLES = [
   {
-    title: "Rahasia dan terpisah dari identitas",
+    title: "Kerahasiaan terjaga",
     detail:
-      "Pilihan kandidatmu disimpan terpisah dari NIM dan email. Panitia hanya melihat apakah kamu sudah memilih, bukan siapa yang kamu pilih.",
+      "Pilihan kandidatmu sepenuhnya rahasia. Tidak seorang pun, termasuk panitia, dapat mengetahui siapa yang kamu pilih.",
   },
   {
     title: "Satu mahasiswa, satu suara",
     detail:
-      "Akses memakai akun resmi @student.itera.ac.id yang dicocokkan otomatis dengan Daftar Pemilih Tetap (DPT) KMK ITERA.",
+      "Setiap mahasiswa Katolik ITERA yang berhak memilih hanya dapat menggunakan hak pilihnya satu kali pada setiap periode Pemira.",
   },
   {
-    title: "Cepat, ringkas, dan transparan",
+    title: "Cepat, mudah, dan tanpa kertas",
     detail:
-      "Proses memilih selesai dalam hitungan menit tanpa kertas, dan hasil rekapitulasi dihitung otomatis setelah waktu pemungutan suara ditutup.",
+      "Pemungutan suara dapat dilakukan dengan praktis langsung dari perangkatmu selama jadwal Pemira berlangsung.",
   },
 ] as const;
 
@@ -67,7 +67,7 @@ export function AboutSoraView({ onPreviewBack }: { onPreviewBack?: () => void })
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col items-center justify-center rounded-card border-[1.5px] border-line bg-surface px-4 py-4 text-center">
           <span className="text-base font-semibold text-ink">100% Rahasia</span>
-          <span className="mt-0.5 text-xs text-ink-3">Suara terpisah dari NIM</span>
+          <span className="mt-0.5 text-xs text-ink-3">Privasi pilihanmu terjaga</span>
         </div>
         <div className="flex flex-col items-center justify-center rounded-card border-[1.5px] border-line bg-surface px-4 py-4 text-center">
           <span className="text-base font-semibold text-ink">IMTEK KMK</span>

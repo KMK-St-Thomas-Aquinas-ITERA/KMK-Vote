@@ -51,7 +51,7 @@ export default function SelesaiPage() {
               , <strong className="font-bold text-coral-ink">{firstName}</strong>
             </>
           ) : null}
-          . Pilihanmu disimpan secara rahasia dan terpisah dari data dirimu.
+          . Pilihanmu telah diterima dan dijaga kerahasiaannya.
         </PageIntro>
       </div>
 
