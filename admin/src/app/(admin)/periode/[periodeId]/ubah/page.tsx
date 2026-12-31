@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getElection } from "@/lib/data/admin-repository";
+import { getCurrentAcademicStartYear } from "@/lib/domain/academic-year";
 import { routes } from "@/lib/routes";
 import { Card, PageHeading } from "@/components/ui";
 import { RouteStateNotice } from "@/components/domain/route-state-notice";
@@ -24,6 +25,8 @@ export default async function EditPeriodPage({
     );
   }
 
+  const startYear = getCurrentAcademicStartYear();
+
   return (
     <>
       <PageHeading
@@ -37,6 +40,7 @@ export default async function EditPeriodPage({
           electionId={election.id}
           defaultName={election.name}
           defaultAcademicYear={election.academicYear}
+          startYear={startYear}
           cancelHref={routes.periode.detail(election.id)}
         />
       </Card>

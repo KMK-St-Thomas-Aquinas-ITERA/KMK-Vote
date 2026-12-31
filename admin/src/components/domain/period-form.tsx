@@ -3,8 +3,9 @@
 import { useActionState } from "react";
 import { CircleAlert } from "lucide-react";
 import { createElectionAction, updateElectionAction } from "@/lib/actions";
+import { buildAcademicYearOptions } from "@/lib/domain/academic-year";
 import type { ActionState } from "@/lib/domain/types";
-import { Banner, Button, ButtonLink, Input } from "@/components/ui";
+import { Banner, Button, ButtonLink, Input, Select } from "@/components/ui";
 
 const initialState: ActionState = {};
 
@@ -13,12 +14,14 @@ export function PeriodForm({
   electionId,
   defaultName = "",
   defaultAcademicYear = "",
+  startYear,
   cancelHref,
 }: {
   mode: "create" | "edit";
   electionId?: string;
   defaultName?: string;
   defaultAcademicYear?: string;
+  startYear: number;
   cancelHref: string;
 }) {
   const action =
@@ -26,6 +29,11 @@ export function PeriodForm({
       ? updateElectionAction.bind(null, electionId)
       : createElectionAction;
   const [state, formAction, isPending] = useActionState(action, initialState);
+  const normalizedDefaultAcademicYear = defaultAcademicYear.trim();
+  const academicYearOptions = buildAcademicYearOptions(
+    startYear,
+    normalizedDefaultAcademicYear,
+  );
 
   return (
     <form action={formAction} className="form-grid">
@@ -43,14 +51,22 @@ export function PeriodForm({
         required
       />
 
-      <Input
+      <Select
         name="academicYear"
         label="Tahun akademik"
-        placeholder="Contoh: 2027/2028"
         hint="Harus unik untuk setiap periode pemilu."
-        defaultValue={defaultAcademicYear}
+        defaultValue={normalizedDefaultAcademicYear}
         required
-      />
+      >
+        <option value="" disabled>
+          Pilih tahun akademik
+        </option>
+        {academicYearOptions.map((year) => (
+          <option key={year} value={year}>
+            {year}
+          </option>
+        ))}
+      </Select>
 
       <div className="form-actions">
         <ButtonLink href={cancelHref} variant="secondary">

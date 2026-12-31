@@ -1,9 +1,14 @@
+import { connection } from "next/server";
+import { getCurrentAcademicStartYear } from "@/lib/domain/academic-year";
 import { routes } from "@/lib/routes";
 import { Card, PageHeading } from "@/components/ui";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { PeriodForm } from "@/components/domain/period-form";
 
-export default function NewPeriodPage() {
+export default async function NewPeriodPage() {
+  await connection();
+  const startYear = getCurrentAcademicStartYear();
+
   return (
     <>
       <Breadcrumb
@@ -18,7 +23,11 @@ export default function NewPeriodPage() {
         description="Periode baru disimpan sebagai DRAFT. Setiap periode menggunakan struktur tabel yang sama berdasarkan election_id."
       />
       <Card>
-        <PeriodForm mode="create" cancelHref={routes.periode.list} />
+        <PeriodForm
+          mode="create"
+          startYear={startYear}
+          cancelHref={routes.periode.list}
+        />
       </Card>
     </>
   );
