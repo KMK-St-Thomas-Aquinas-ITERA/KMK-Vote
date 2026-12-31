@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="Favicon SORA KMK">
+  <defs>
+    <!-- Potongan mata mengikuti warna latar badge -->
+    <mask id="dove-eye">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="318" cy="154" r="13" fill="#000"/>
+    </mask>
+  </defs>
+
+  <!-- Badge squircle krem hangat agar tajam di tab browser gelap maupun terang -->
+  <rect x="16" y="16" width="480" height="480" rx="120" fill="#FFF8EB" stroke="#E7C681" stroke-width="16"/>
+
+  <!-- Ikon merpati bawa amplop sedikit diskalakan agar pas dengan padding badge -->
+  <g transform="translate(46 46) scale(0.82)">
+    <path
+      mask="url(#dove-eye)"
+      fill="#261A00"
+      d="M66 132
+         C60 135, 58 152, 62 178
+         C69 224, 92 268, 128 292
+         C146 304, 165 309, 178 310
+         C182 311, 182 315, 176 318
+         C161 324, 144 323, 130 318
+         L46 348
+         C36 352, 34 364, 44 372
+         L78 400
+         C88 408, 102 406, 112 396
+         L148 364
+         C174 378, 206 384, 238 378
+         C280 370, 315 344, 336 306
+         C352 276, 358 242, 360 212
+         L396 204
+         C402 202, 403 194, 397 189
+         L366 168
+         C362 134, 339 107, 308 106
+         C276 105, 250 128, 234 162
+         L218 192
+         C214 196, 212 192, 214 185
+         C218 172, 214 162, 202 154
+         C172 136, 122 142, 84 128
+         C75 125, 69 128, 66 132 Z"
+    />
+    <g transform="translate(396 248) rotate(-17)">
+      <rect
+        x="-82"
+        y="-52"
+        width="164"
+        height="104"
+        rx="15"
+        fill="#FFF8EB"
+        stroke="#261A00"
+        stroke-width="15"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M-74 45 L-17 -3 M74 45 L17 -3"
+        stroke="#261A00"
+        stroke-width="12"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M-75 -44 L0 9 L75 -44"
+        stroke="#261A00"
+        stroke-width="13"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <circle cx="0" cy="4" r="20" fill="#FC696D"/>
+    </g>
+  </g>
+</svg>
