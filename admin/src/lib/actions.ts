@@ -11,6 +11,7 @@ import {
   createElection,
   deleteCandidate,
   deleteDptVoter,
+  deleteElection,
   deletePosition,
   exportParticipantsCsv,
   exportResultsCsv,
@@ -77,6 +78,20 @@ function optionalGender(formData: FormData, key: string): DptGender | null {
   throw new Error("Jenis kelamin harus L atau P.");
 }
 
+function optionalScheduledOpenAt(formData: FormData, key: string): string | null {
+  const raw = text(formData, key);
+  if (!raw) return null;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(raw)) {
+    throw new Error("Format jadwal buka otomatis tidak valid.");
+  }
+  const isoWithWib = raw.length === 16 ? `${raw}:00+07:00` : `${raw}+07:00`;
+  const parsed = new Date(isoWithWib);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error("Tanggal dan jam jadwal buka otomatis tidak valid.");
+  }
+  return parsed.toISOString();
+}
+
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
@@ -110,6 +125,7 @@ export async function createElectionAction(
       required(formData, "name", "Nama periode"),
       required(formData, "academicYear", "Tahun akademik"),
       admin.userId,
+      optionalScheduledOpenAt(formData, "scheduledOpenAt"),
     );
     createdId = election.id;
   } catch (error) {
@@ -133,6 +149,7 @@ export async function updateElectionAction(
       id,
       required(formData, "name", "Nama periode"),
       required(formData, "academicYear", "Tahun akademik"),
+      optionalScheduledOpenAt(formData, "scheduledOpenAt"),
     );
   } catch (error) {
     return { error: errorMessage(error, "Gagal memperbarui periode.") };
@@ -143,6 +160,33 @@ export async function updateElectionAction(
   revalidatePath(routes.periode.detail(id), "layout");
   revalidatePath(routes.audit);
   redirect(routes.periode.detail(id));
+}
+
+export async function deleteElectionAction(
+  id: string,
+  reason: string,
+): Promise<TransitionResult> {
+  try {
+    await assertActiveAdmin();
+    const trimmedReason = reason.trim();
+    if (trimmedReason.length < 3) {
+      return {
+        ok: false,
+        error: "Alasan penghapusan periode wajib diisi (minimal 3 karakter).",
+      };
+    }
+    await deleteElection(id, trimmedReason);
+  } catch (error) {
+    return {
+      ok: false,
+      error: errorMessage(error, "Gagal menghapus periode pemilihan."),
+    };
+  }
+
+  revalidatePath(routes.dashboard);
+  revalidatePath(routes.periode.list);
+  revalidatePath(routes.audit);
+  return { ok: true };
 }
 
 export async function transitionElectionAction(

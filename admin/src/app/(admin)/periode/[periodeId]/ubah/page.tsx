@@ -40,6 +40,7 @@ export default async function EditPeriodPage({
           electionId={election.id}
           defaultName={election.name}
           defaultAcademicYear={election.academicYear}
+          defaultScheduledOpenAt={election.scheduledOpenAtInput ?? ""}
           startYear={startYear}
           cancelHref={routes.periode.detail(election.id)}
         />

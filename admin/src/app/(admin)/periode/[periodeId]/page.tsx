@@ -67,6 +67,12 @@ export default async function PeriodDetailPage({
             <dt>Dibuat</dt>
             <dd className="tabular-nums">{election.createdAt}</dd>
           </div>
+          {election.scheduledOpenAt && (
+            <div className="meta-row">
+              <dt>Jadwal buka otomatis</dt>
+              <dd className="tabular-nums">{election.scheduledOpenAt} WIB</dd>
+            </div>
+          )}
           {election.openedAt && (
             <div className="meta-row">
               <dt>Dibuka</dt>

@@ -14,6 +14,7 @@ export function PeriodForm({
   electionId,
   defaultName = "",
   defaultAcademicYear = "",
+  defaultScheduledOpenAt = "",
   startYear,
   cancelHref,
 }: {
@@ -21,6 +22,7 @@ export function PeriodForm({
   electionId?: string;
   defaultName?: string;
   defaultAcademicYear?: string;
+  defaultScheduledOpenAt?: string;
   startYear: number;
   cancelHref: string;
 }) {
@@ -67,6 +69,14 @@ export function PeriodForm({
           </option>
         ))}
       </Select>
+
+      <Input
+        type="datetime-local"
+        name="scheduledOpenAt"
+        label="Jadwal buka otomatis (WIB, opsional)"
+        hint="Kosongkan jika ingin membuka periode secara manual. Saat waktu tiba, sistem otomatis membuka periode jika syarat kesiapan sudah terpenuhi."
+        defaultValue={defaultScheduledOpenAt}
+      />
 
       <div className="form-actions">
         <ButtonLink href={cancelHref} variant="secondary">

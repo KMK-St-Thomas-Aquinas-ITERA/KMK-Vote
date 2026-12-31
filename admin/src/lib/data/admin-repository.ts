@@ -32,6 +32,7 @@ type RawElection = {
   period_key: string;
   status: ElectionStatus;
   created_at: string;
+  scheduled_open_at: string | null;
   opened_at: string | null;
   opened_by: string | null;
   closed_at: string | null;
@@ -142,6 +143,26 @@ function formatTimestamp(iso: string | null | undefined): string {
   return `${map.year}-${map.month}-${map.day} ${map.hour}:${map.minute}`;
 }
 
+function formatDateTimeLocalWib(iso: string | null | undefined): string | undefined {
+  if (!iso) return undefined;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return undefined;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const map: Record<string, string> = {};
+  for (const part of parts) {
+    map[part.type] = part.value;
+  }
+  return `${map.year}-${map.month}-${map.day}T${map.hour}:${map.minute}`;
+}
+
 function mapPgError(error: PgErrorLike | null | undefined, fallback: string): string {
   if (!error) return fallback;
   const msg = error.message ?? "";
@@ -242,6 +263,10 @@ function mapElection(
     positions: mappedPositions,
     dptCount,
     createdAt: formatDate(raw.created_at),
+    scheduledOpenAt: raw.scheduled_open_at
+      ? formatTimestamp(raw.scheduled_open_at)
+      : undefined,
+    scheduledOpenAtInput: formatDateTimeLocalWib(raw.scheduled_open_at),
     openedAt: raw.opened_at ? formatTimestamp(raw.opened_at) : undefined,
     openedBy: raw.opened_by ?? undefined,
     closedAt: raw.closed_at ? formatTimestamp(raw.closed_at) : undefined,
@@ -255,8 +280,10 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   BOOTSTRAP_FIRST_ADMIN: "Bootstrap Admin pertama",
   MANAGE_STAFF_ACCESS: "Mengubah akses staf",
   TRANSITION_ELECTION_OPEN: "Membuka periode",
+  ELECTION_AUTO_OPENED: "Membuka periode otomatis (jadwal)",
   TRANSITION_ELECTION_CLOSED: "Menutup periode",
   TRANSITION_ELECTION_LOCKED: "Mengunci periode",
+  ELECTION_DELETED: "Menghapus periode",
   IMPORT_DPT_BATCH: "Mengimpor massal DPT",
   ADD_DPT_VOTER: "Menambahkan DPT susulan",
   UPDATE_DPT_VOTER: "Mengoreksi data DPT",
@@ -299,7 +326,15 @@ function formatAuditTarget(raw: RawAudit): string {
   const nim = readMetaString(raw.metadata, "nim");
   const fullName = readMetaString(raw.metadata, "full_name");
   const periodKey = readMetaString(raw.metadata, "period_key");
+  const deletedName = readMetaString(raw.metadata, "deleted_election_name");
+  const deletedPeriodKey = readMetaString(raw.metadata, "deleted_period_key");
   const inserted = readMetaNumber(raw.metadata, "inserted_rows");
+
+  if (raw.action === "ELECTION_DELETED" && deletedName) {
+    return deletedPeriodKey
+      ? `${deletedName} (${deletedPeriodKey})`
+      : deletedName;
+  }
 
   if (raw.action === "IMPORT_DPT_BATCH" && inserted !== null) {
     const received = readMetaNumber(raw.metadata, "received_rows");
@@ -348,7 +383,7 @@ export async function getElections(): Promise<Election[]> {
   const { data: electionsData, error } = await supabase
     .from("elections")
     .select(
-      "id, name, period_key, status, created_at, opened_at, opened_by, closed_at, closed_by, locked_at, locked_by",
+      "id, name, period_key, status, created_at, scheduled_open_at, opened_at, opened_by, closed_at, closed_by, locked_at, locked_by",
     )
     .order("created_at", { ascending: false });
 
@@ -402,7 +437,7 @@ export async function getElection(id: string): Promise<Election | undefined> {
   const { data: electionData, error } = await supabase
     .from("elections")
     .select(
-      "id, name, period_key, status, created_at, opened_at, opened_by, closed_at, closed_by, locked_at, locked_by",
+      "id, name, period_key, status, created_at, scheduled_open_at, opened_at, opened_by, closed_at, closed_by, locked_at, locked_by",
     )
     .eq("id", id)
     .maybeSingle();
@@ -688,6 +723,7 @@ export async function createElection(
   name: string,
   academicYear: string,
   actorUserId: string,
+  scheduledOpenAt: string | null = null,
 ): Promise<{ id: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -697,6 +733,7 @@ export async function createElection(
       period_key: academicYear.trim(),
       status: "DRAFT",
       created_by: actorUserId,
+      scheduled_open_at: scheduledOpenAt,
     })
     .select("id")
     .single();
@@ -712,6 +749,7 @@ export async function updateElection(
   id: string,
   name: string,
   academicYear: string,
+  scheduledOpenAt: string | null = null,
 ): Promise<void> {
   const supabase = await createClient();
   const { error } = await supabase
@@ -719,11 +757,27 @@ export async function updateElection(
     .update({
       name: name.trim(),
       period_key: academicYear.trim(),
+      scheduled_open_at: scheduledOpenAt,
     })
     .eq("id", id);
 
   if (error) {
     throw new Error(mapPgError(error, "Gagal memperbarui informasi periode."));
+  }
+}
+
+export async function deleteElection(
+  id: string,
+  reason: string,
+): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_election", {
+    p_election_id: id,
+    p_reason: reason.trim(),
+  });
+
+  if (error) {
+    throw new Error(mapPgError(error, "Gagal menghapus periode pemilihan."));
   }
 }
 

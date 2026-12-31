@@ -14,7 +14,11 @@ const LIFECYCLE_ORDER: ElectionStatus[] = ["DRAFT", "OPEN", "CLOSED", "LOCKED"];
 
 function stepTimestamp(election: Election, step: ElectionStatus): string {
   if (step === "DRAFT") return election.createdAt;
-  if (step === "OPEN") return election.openedAt ?? "Belum dibuka";
+  if (step === "OPEN") {
+    if (election.openedAt) return election.openedAt;
+    if (election.scheduledOpenAt) return `Jadwal: ${election.scheduledOpenAt} WIB`;
+    return "Belum dibuka";
+  }
   if (step === "CLOSED") return election.closedAt ?? "Belum ditutup";
   return election.lockedAt ?? "Belum dikunci";
 }
@@ -54,6 +58,7 @@ export function PeriodHeader({
           )}
           <LifecycleActions
             id={election.id}
+            name={election.name}
             status={election.status}
             openBlockingChecks={openBlockingChecks}
           />

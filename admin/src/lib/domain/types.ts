@@ -69,6 +69,8 @@ export type Election = {
   positions: Position[];
   dptCount: number;
   createdAt: string;
+  scheduledOpenAt?: string;
+  scheduledOpenAtInput?: string;
   openedAt?: string;
   openedBy?: string;
   closedAt?: string;
