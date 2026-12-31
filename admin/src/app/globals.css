@@ -661,6 +661,21 @@ code,
   color: #94a3b8;
 }
 
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  margin-bottom: 10px;
+  transition: color 0.14s ease;
+}
+
+.back-link:hover {
+  color: var(--ink);
+}
+
 /* Buttons */
 .button {
   display: inline-flex;
