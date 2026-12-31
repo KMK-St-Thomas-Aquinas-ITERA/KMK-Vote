@@ -66,11 +66,6 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="sidebar-env">
-        <span className="sidebar-env-dot" aria-hidden="true" />
-        <span>Supabase · PRD v2.0</span>
-      </div>
-
       <div className="account">
         <div className="avatar" aria-hidden="true">
           {admin.initials}
