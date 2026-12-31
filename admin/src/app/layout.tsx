@@ -28,10 +28,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  colorScheme: "light dark",
+  colorScheme: "light",
 };
 
-const themeInitScript = `try{var v=localStorage.getItem("color-scheme");if(v==="light"||v==="dark"){document.documentElement.dataset.theme=v}}catch(e){}`;
+const themeInitScript = `try{var v=localStorage.getItem("color-scheme");document.documentElement.dataset.theme=v==="dark"?"dark":"light"}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -39,6 +39,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
+      data-theme="light"
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${inter.variable} ${jetbrainsMono.variable} antialiased`}
     >

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   accent-color: var(--brand);
 
   /* Neutral Slate Foundation */
@@ -468,16 +468,6 @@ code,
 
 .theme-icon-light {
   display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  .theme-icon-dark {
-    display: none;
-  }
-
-  .theme-icon-light {
-    display: inline-flex;
-  }
 }
 
 :root[data-theme="dark"] .theme-icon-dark {
