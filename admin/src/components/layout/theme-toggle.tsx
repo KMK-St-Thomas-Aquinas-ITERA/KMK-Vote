@@ -5,27 +5,18 @@ import { Moon, Sun } from "lucide-react";
 
 const STORAGE_KEY = "color-scheme";
 
-function getSystemScheme(): "light" | "dark" {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
-
-function getStoredScheme(): "light" | "dark" | null {
+function getStoredScheme(): "light" | "dark" {
   try {
-    const value = window.localStorage.getItem(STORAGE_KEY);
-    return value === "light" || value === "dark" ? value : null;
+    return window.localStorage.getItem(STORAGE_KEY) === "dark"
+      ? "dark"
+      : "light";
   } catch {
-    return null;
+    return "light";
   }
 }
 
-function applyScheme(scheme: "light" | "dark" | null) {
-  if (scheme === "light" || scheme === "dark") {
-    document.documentElement.dataset.theme = scheme;
-  } else {
-    delete document.documentElement.dataset.theme;
-  }
+function applyScheme(scheme: "light" | "dark") {
+  document.documentElement.dataset.theme = scheme;
 }
 
 export function ThemeToggle() {
@@ -34,11 +25,7 @@ export function ThemeToggle() {
 
     function handleStorage(event: StorageEvent) {
       if (event.key !== STORAGE_KEY) return;
-      const next =
-        event.newValue === "light" || event.newValue === "dark"
-          ? event.newValue
-          : null;
-      applyScheme(next);
+      applyScheme(event.newValue === "dark" ? "dark" : "light");
     }
 
     window.addEventListener("storage", handleStorage);
@@ -46,22 +33,17 @@ export function ThemeToggle() {
   }, []);
 
   function toggleTheme() {
-    const system = getSystemScheme();
-    const current = getStoredScheme() ?? system;
+    const current: "light" | "dark" =
+      document.documentElement.dataset.theme === "dark" ? "dark" : "light";
     const target: "light" | "dark" = current === "dark" ? "light" : "dark";
-    const nextStored = target === system ? null : target;
 
     try {
-      if (nextStored === null) {
-        window.localStorage.removeItem(STORAGE_KEY);
-      } else {
-        window.localStorage.setItem(STORAGE_KEY, nextStored);
-      }
+      window.localStorage.setItem(STORAGE_KEY, target);
     } catch {
       // Storage blocked; still apply theme for the active tab.
     }
 
-    applyScheme(nextStored);
+    applyScheme(target);
   }
 
   return (

@@ -1,8 +1,12 @@
-import { Check, Pencil } from "lucide-react";
-import type { Election, ElectionStatus } from "@/lib/domain/types";
+import Link from "next/link";
+import { ArrowLeft, Check, Pencil } from "lucide-react";
+import type {
+  Election,
+  ElectionStatus,
+  ReadinessCheck,
+} from "@/lib/domain/types";
 import { routes } from "@/lib/routes";
 import { Badge, ButtonLink } from "@/components/ui";
-import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { PeriodTabs } from "@/components/layout/period-tabs";
 import { LifecycleActions } from "./lifecycle-actions";
 
@@ -15,20 +19,23 @@ function stepTimestamp(election: Election, step: ElectionStatus): string {
   return election.lockedAt ?? "Belum dikunci";
 }
 
-export function PeriodHeader({ election }: { election: Election }) {
+export function PeriodHeader({
+  election,
+  openBlockingChecks = [],
+}: {
+  election: Election;
+  openBlockingChecks?: ReadinessCheck[];
+}) {
   const currentIndex = LIFECYCLE_ORDER.indexOf(election.status);
 
   return (
     <>
-      <Breadcrumb
-        items={[
-          { label: "Periode", href: routes.periode.list },
-          { label: election.name },
-        ]}
-      />
+      <Link href={routes.periode.list} className="back-link">
+        <ArrowLeft size={14} aria-hidden="true" />
+        <span>Daftar periode</span>
+      </Link>
       <div className="period-header">
         <div>
-          <p className="eyebrow">Periode pemilu</p>
           <h1>{election.name}</h1>
           <div className="period-header-sub">
             <Badge status={election.status}>{election.status}</Badge>
@@ -45,7 +52,11 @@ export function PeriodHeader({ election }: { election: Election }) {
               <span>Ubah</span>
             </ButtonLink>
           )}
-          <LifecycleActions id={election.id} status={election.status} />
+          <LifecycleActions
+            id={election.id}
+            status={election.status}
+            openBlockingChecks={openBlockingChecks}
+          />
         </div>
       </div>
 
