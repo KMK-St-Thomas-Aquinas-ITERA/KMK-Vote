@@ -303,6 +303,52 @@ function formatAuditActor(raw: RawAudit): string {
   return "Sistem";
 }
 
+const GLOBAL_AUDIT_ACTIONS = new Set([
+  "BOOTSTRAP_FIRST_ADMIN",
+  "MANAGE_STAFF_ACCESS",
+]);
+
+function resolveAuditPeriod(
+  raw: RawAudit,
+  deletedElectionNames: Map<string, string>,
+): { periodFallback?: string; isGlobal: boolean } {
+  if (raw.election_id) {
+    return {
+      periodFallback: readMetaString(raw.metadata, "election_name") ?? undefined,
+      isGlobal: false,
+    };
+  }
+
+  if (
+    GLOBAL_AUDIT_ACTIONS.has(raw.action) ||
+    raw.target_type === "staff_access"
+  ) {
+    return { periodFallback: "Global", isGlobal: true };
+  }
+
+  const deletedName = readMetaString(raw.metadata, "deleted_election_name");
+  if (deletedName) return { periodFallback: deletedName, isGlobal: false };
+
+  const electionName = readMetaString(raw.metadata, "election_name");
+  if (electionName) return { periodFallback: electionName, isGlobal: false };
+
+  if (raw.target_id) {
+    const matchedDeleted = deletedElectionNames.get(raw.target_id);
+    if (matchedDeleted) {
+      return { periodFallback: matchedDeleted, isGlobal: false };
+    }
+  }
+
+  const periodKey =
+    readMetaString(raw.metadata, "deleted_period_key") ??
+    readMetaString(raw.metadata, "period_key");
+  if (periodKey) {
+    return { periodFallback: `Periode ${periodKey}`, isGlobal: false };
+  }
+
+  return { periodFallback: "Periode terhapus", isGlobal: false };
+}
+
 function readMetaString(
   metadata: Record<string, unknown> | null,
   key: string,
@@ -326,21 +372,61 @@ function formatAuditTarget(raw: RawAudit): string {
   const nim = readMetaString(raw.metadata, "nim");
   const fullName = readMetaString(raw.metadata, "full_name");
   const periodKey = readMetaString(raw.metadata, "period_key");
-  const deletedName = readMetaString(raw.metadata, "deleted_election_name");
-  const deletedPeriodKey = readMetaString(raw.metadata, "deleted_period_key");
+  const electionStatus = readMetaString(raw.metadata, "election_status");
   const inserted = readMetaNumber(raw.metadata, "inserted_rows");
+  const reason = raw.reason?.trim() || null;
 
-  if (raw.action === "ELECTION_DELETED" && deletedName) {
-    return deletedPeriodKey
-      ? `${deletedName} (${deletedPeriodKey})`
-      : deletedName;
+  if (raw.action.startsWith("TRANSITION_ELECTION_")) {
+    const previousStatus = readMetaString(raw.metadata, "previous_status");
+    const newStatus = readMetaString(raw.metadata, "new_status");
+    if (previousStatus && newStatus) {
+      const transition = `${previousStatus} → ${newStatus}`;
+      return reason ? `${transition} — ${reason}` : transition;
+    }
+  }
+
+  if (raw.action === "ELECTION_AUTO_OPENED") {
+    const scheduledOpenAt = readMetaString(raw.metadata, "scheduled_open_at");
+    return scheduledOpenAt
+      ? `DRAFT → OPEN (Jadwal ${formatTimestamp(scheduledOpenAt)} WIB)`
+      : "DRAFT → OPEN (Otomatis)";
+  }
+
+  if (raw.action === "ELECTION_DELETED") {
+    const previousStatus = readMetaString(raw.metadata, "previous_status");
+    const dptCount = readMetaNumber(raw.metadata, "dpt_count");
+    const votedCount = readMetaNumber(raw.metadata, "voted_count");
+    const summaryParts: string[] = [];
+    if (previousStatus) summaryParts.push(`Dari ${previousStatus}`);
+    if (dptCount !== null) {
+      summaryParts.push(
+        votedCount !== null && votedCount > 0
+          ? `${dptCount} DPT (${votedCount} suara)`
+          : `${dptCount} DPT`,
+      );
+    }
+    const summary = summaryParts.join(" · ");
+    if (summary && reason) return `${summary} — ${reason}`;
+    if (summary) return summary;
+    if (reason) return reason;
+  }
+
+  if (raw.action === "EXPORT_RESULTS_CSV") {
+    return electionStatus
+      ? `Status periode: ${electionStatus}`
+      : "Laporan hasil agregat";
+  }
+  if (raw.action === "EXPORT_PARTICIPANTS_CSV") {
+    return electionStatus
+      ? `Status periode: ${electionStatus}`
+      : "Daftar partisipasi";
   }
 
   if (raw.action === "IMPORT_DPT_BATCH" && inserted !== null) {
     const received = readMetaNumber(raw.metadata, "received_rows");
-    return received !== null
-      ? `${inserted} dari ${received} baris DPT`
-      : `${inserted} baris DPT`;
+    return received !== null && received !== inserted
+      ? `${inserted} dari ${received} baris masuk`
+      : `${inserted} baris masuk`;
   }
   if (raw.action === "UPDATE_DPT_VOTER" && nim) {
     const afterObj = raw.metadata?.after;
@@ -706,17 +792,33 @@ export async function getAudits(): Promise<AuditEntry[]> {
     throw new Error(mapPgError(error, "Gagal memuat riwayat audit log."));
   }
 
-  return ((data ?? []) as RawAudit[]).map((row) => ({
-    id: row.id,
-    rawAction: row.action,
-    action: formatAuditAction(row.action),
-    actor: formatAuditActor(row),
-    actorRole: row.actor_role,
-    target: formatAuditTarget(row),
-    reason: row.reason,
-    electionId: row.election_id ?? undefined,
-    createdAt: formatTimestamp(row.created_at),
-  }));
+  const rows = (data ?? []) as RawAudit[];
+  const deletedElectionNames = new Map<string, string>();
+  for (const row of rows) {
+    if (row.action === "ELECTION_DELETED" && row.target_id) {
+      const deletedName = readMetaString(row.metadata, "deleted_election_name");
+      if (deletedName) {
+        deletedElectionNames.set(row.target_id, deletedName);
+      }
+    }
+  }
+
+  return rows.map((row) => {
+    const period = resolveAuditPeriod(row, deletedElectionNames);
+    return {
+      id: row.id,
+      rawAction: row.action,
+      action: formatAuditAction(row.action),
+      actor: formatAuditActor(row),
+      actorRole: row.actor_role,
+      target: formatAuditTarget(row),
+      reason: row.reason,
+      electionId: row.election_id ?? undefined,
+      periodFallback: period.periodFallback,
+      isGlobal: period.isGlobal,
+      createdAt: formatTimestamp(row.created_at),
+    };
+  });
 }
 
 export async function createElection(

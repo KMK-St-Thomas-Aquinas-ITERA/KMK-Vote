@@ -192,5 +192,7 @@ export type AuditEntry = {
   target: string;
   reason?: string | null;
   electionId?: string;
+  periodFallback?: string;
+  isGlobal?: boolean;
   createdAt: string;
 };

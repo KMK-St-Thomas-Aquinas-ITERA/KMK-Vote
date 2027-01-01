@@ -14,6 +14,8 @@ function deriveActionGroup(entry: AuditEntry): ActionGroup {
   const normalized = entry.action.toLowerCase();
   if (
     raw.includes("TRANSITION_ELECTION") ||
+    raw === "ELECTION_AUTO_OPENED" ||
+    raw === "ELECTION_DELETED" ||
     normalized.includes("membuka") ||
     normalized.includes("menutup") ||
     normalized.includes("mengunci")
@@ -37,6 +39,26 @@ function deriveActionGroup(entry: AuditEntry): ActionGroup {
   return "other";
 }
 
+function resolvePeriodDisplay(
+  entry: AuditEntry,
+  electionNames: Record<string, string>,
+): { label: string; muted: boolean } {
+  if (entry.electionId) {
+    return {
+      label:
+        electionNames[entry.electionId] ??
+        entry.periodFallback ??
+        entry.electionId,
+      muted: false,
+    };
+  }
+  if (entry.isGlobal) {
+    return { label: "Global", muted: true };
+  }
+  const label = entry.periodFallback ?? "Periode terhapus";
+  return { label, muted: label === "Periode terhapus" };
+}
+
 export function AuditTable({
   audits,
   electionNames,
@@ -56,9 +78,7 @@ export function AuditTable({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return audits.filter((entry) => {
-      const electionLabel = entry.electionId
-        ? (electionNames[entry.electionId] ?? entry.electionId)
-        : "Global";
+      const periodLabel = resolvePeriodDisplay(entry, electionNames).label;
       const matchesActor = actorFilter === "ALL" || entry.actor === actorFilter;
       const matchesGroup =
         actionGroupFilter === "ALL" ||
@@ -69,7 +89,7 @@ export function AuditTable({
         entry.rawAction.toLowerCase().includes(q) ||
         entry.target.toLowerCase().includes(q) ||
         entry.actor.toLowerCase().includes(q) ||
-        electionLabel.toLowerCase().includes(q) ||
+        periodLabel.toLowerCase().includes(q) ||
         (entry.reason ?? "").toLowerCase().includes(q);
       return matchesActor && matchesGroup && matchesQuery;
     });
@@ -106,7 +126,7 @@ export function AuditTable({
               id="audit-search"
               type="search"
               className="input"
-              placeholder="Aksi, NIM, target, atau periode..."
+              placeholder="Aksi, NIM, detail, atau periode..."
               autoCorrect="off"
               spellCheck={false}
               value={query}
@@ -165,7 +185,7 @@ export function AuditTable({
             <th>Waktu</th>
             <th>Aksi</th>
             <th>Aktor</th>
-            <th>Target</th>
+            <th>Detail</th>
             <th>Periode</th>
           </tr>
         </thead>
@@ -180,9 +200,7 @@ export function AuditTable({
             </tr>
           ) : (
             pageItems.map((audit) => {
-              const periodLabel = audit.electionId
-                ? (electionNames[audit.electionId] ?? audit.electionId)
-                : "Global";
+              const period = resolvePeriodDisplay(audit, electionNames);
               return (
                 <tr key={audit.id}>
                   <td className="tabular-nums" style={{ whiteSpace: "nowrap" }}>
@@ -192,10 +210,10 @@ export function AuditTable({
                   <td>{audit.actor}</td>
                   <td>{audit.target}</td>
                   <td>
-                    {audit.electionId ? (
-                      periodLabel
+                    {period.muted ? (
+                      <span className="muted">{period.label}</span>
                     ) : (
-                      <span className="muted">Global</span>
+                      period.label
                     )}
                   </td>
                 </tr>
