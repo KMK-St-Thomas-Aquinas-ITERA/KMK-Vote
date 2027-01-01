@@ -126,7 +126,7 @@ export function AuditTable({
               id="audit-search"
               type="search"
               className="input"
-              placeholder="Aksi, NIM, target, atau periode..."
+              placeholder="Aksi, NIM, detail, atau periode..."
               autoCorrect="off"
               spellCheck={false}
               value={query}
@@ -185,7 +185,7 @@ export function AuditTable({
             <th>Waktu</th>
             <th>Aksi</th>
             <th>Aktor</th>
-            <th>Target</th>
+            <th>Detail</th>
             <th>Periode</th>
           </tr>
         </thead>
