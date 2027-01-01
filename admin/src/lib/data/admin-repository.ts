@@ -303,6 +303,52 @@ function formatAuditActor(raw: RawAudit): string {
   return "Sistem";
 }
 
+const GLOBAL_AUDIT_ACTIONS = new Set([
+  "BOOTSTRAP_FIRST_ADMIN",
+  "MANAGE_STAFF_ACCESS",
+]);
+
+function resolveAuditPeriod(
+  raw: RawAudit,
+  deletedElectionNames: Map<string, string>,
+): { periodFallback?: string; isGlobal: boolean } {
+  if (raw.election_id) {
+    return {
+      periodFallback: readMetaString(raw.metadata, "election_name") ?? undefined,
+      isGlobal: false,
+    };
+  }
+
+  if (
+    GLOBAL_AUDIT_ACTIONS.has(raw.action) ||
+    raw.target_type === "staff_access"
+  ) {
+    return { periodFallback: "Global", isGlobal: true };
+  }
+
+  const deletedName = readMetaString(raw.metadata, "deleted_election_name");
+  if (deletedName) return { periodFallback: deletedName, isGlobal: false };
+
+  const electionName = readMetaString(raw.metadata, "election_name");
+  if (electionName) return { periodFallback: electionName, isGlobal: false };
+
+  if (raw.target_id) {
+    const matchedDeleted = deletedElectionNames.get(raw.target_id);
+    if (matchedDeleted) {
+      return { periodFallback: matchedDeleted, isGlobal: false };
+    }
+  }
+
+  const periodKey =
+    readMetaString(raw.metadata, "deleted_period_key") ??
+    readMetaString(raw.metadata, "period_key");
+  if (periodKey) {
+    return { periodFallback: `Periode ${periodKey}`, isGlobal: false };
+  }
+
+  return { periodFallback: "Periode terhapus", isGlobal: false };
+}
+
 function readMetaString(
   metadata: Record<string, unknown> | null,
   key: string,
@@ -706,17 +752,33 @@ export async function getAudits(): Promise<AuditEntry[]> {
     throw new Error(mapPgError(error, "Gagal memuat riwayat audit log."));
   }
 
-  return ((data ?? []) as RawAudit[]).map((row) => ({
-    id: row.id,
-    rawAction: row.action,
-    action: formatAuditAction(row.action),
-    actor: formatAuditActor(row),
-    actorRole: row.actor_role,
-    target: formatAuditTarget(row),
-    reason: row.reason,
-    electionId: row.election_id ?? undefined,
-    createdAt: formatTimestamp(row.created_at),
-  }));
+  const rows = (data ?? []) as RawAudit[];
+  const deletedElectionNames = new Map<string, string>();
+  for (const row of rows) {
+    if (row.action === "ELECTION_DELETED" && row.target_id) {
+      const deletedName = readMetaString(row.metadata, "deleted_election_name");
+      if (deletedName) {
+        deletedElectionNames.set(row.target_id, deletedName);
+      }
+    }
+  }
+
+  return rows.map((row) => {
+    const period = resolveAuditPeriod(row, deletedElectionNames);
+    return {
+      id: row.id,
+      rawAction: row.action,
+      action: formatAuditAction(row.action),
+      actor: formatAuditActor(row),
+      actorRole: row.actor_role,
+      target: formatAuditTarget(row),
+      reason: row.reason,
+      electionId: row.election_id ?? undefined,
+      periodFallback: period.periodFallback,
+      isGlobal: period.isGlobal,
+      createdAt: formatTimestamp(row.created_at),
+    };
+  });
 }
 
 export async function createElection(
